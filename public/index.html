@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页词 · 六级学习</title><meta name="description" content="导入资料，按计划学习和复习。"><link rel="stylesheet" href="./style.css?v=20261130-cet6"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页词 · 六级学习</title><meta name="description" content="导入资料，按计划学习和复习。"><link rel="stylesheet" href="./style.css?v=20261201-notes"></head><body>
 <header><a class="brand" href="#home"><span class="brandmark">页</span>页词<span class="brandnote">六级学习</span></a><button class="quiet" id="settings">⚙ <span>设置</span></button></header>
 <div class="shell"><aside><div class="sidecaption">学习空间</div><nav><button data-view="home" class="active">◷　今日学习</button><button data-view="library">▤　题型资料 <span id="deckcount">0</span></button><button data-view="favorites">☆　收藏词</button></nav><button class="primary" id="importSide">＋ 导入资料</button><div class="sidebottom"><div class="leaf">✳</div><p>学习数据</p><button class="text" id="backup">导出学习备份</button><label class="text filelabel">恢复备份<input type="file" id="restore" accept="application/json" hidden></label><small>可在设置中开启同步</small></div></aside>
 <main id="main"></main></div>
@@ -13,11 +13,13 @@
 <label>小题型<select id="examPart"></select></label>
 </div>
 <p id="examTitle" class="formatnote"></p>
-<div class="pastehead"><label for="raw">词表内容</label><div><button id="example" class="text">示例</button><button id="prompt" class="text">复制豆包提示词</button></div></div>
+<div id="importWordFields"><div class="pastehead"><label for="raw">词表内容</label><div><button id="example" class="text">示例</button><button id="prompt" class="text">复制豆包提示词</button></div></div>
 <textarea id="raw" rows="5" aria-label="词表内容" placeholder="粘贴豆包整理的词表或「单词＋笔记」JSON&#10;&#10;单词 | 释义 | 原句（可选）&#10;persist | v. 坚持；持续 | The problem may persist."></textarea>
-<div class="formatnote">规范词表选“直接解析”，自由格式选“DeepSeek 解析”。</div>
+<div class="formatnote">规范词表选“直接解析”，自由格式选“DeepSeek 解析”。</div></div>
 <details id="noteInput"><summary>添加技巧笔记或例题</summary>
-<textarea id="rawNote" rows="5" aria-label="技巧笔记" placeholder="可直接粘贴豆包给你的笔记。支持 Markdown 标题和列表。"></textarea></details>
+<div class="pastehead" id="noteTools" hidden><label for="rawNote">笔记内容</label><div><button id="noteExample" class="text" aria-expanded="false">看示例</button><button id="notePrompt" class="text">复制豆包提示词</button></div></div>
+<div id="noteSample" hidden></div>
+<textarea id="rawNote" rows="5" maxlength="50000" aria-label="技巧笔记" placeholder="可直接粘贴豆包给你的笔记。支持 Markdown 标题和列表。"></textarea></details>
 <div id="importStatus" role="status" tabindex="-1" hidden></div>
 <div id="preview" tabindex="-1"></div>
 </div>
@@ -31,4 +33,4 @@
 <div class="settings-actions"><button id="connectSync" class="primary">连接并同步</button><button id="runSync" class="secondary">立即同步</button><button id="disconnectSync" class="text">断开</button></div>
 <p class="muted" id="syncStatus" role="status"></p>
 </details></dialog>
-<div id="toast" role="status"></div><script type="module" src="./app.js?v=20261130-cet6"></script></body></html>
+<div id="toast" role="status"></div><script type="module" src="./app.js?v=20261201-notes"></script></body></html>

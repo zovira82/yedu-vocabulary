@@ -44,6 +44,9 @@ const exam={year:'2025',month:'12',paper:'2',topic:'listening',part:'长对话'}
 assert.equal(examTitle(exam),'2025年12月 · 第2套 · 听力 · 长对话');
 const imported=splitImport(JSON.stringify({words:[{word:'take action',meaning:'采取行动',roots:'act 表示做',alternatives:['act']}],notes:[{title:'信号词',technique:'注意转折',example:'but',analysis:'跟听后文'}]}));
 assert.match(imported.noteText,/## 信号词.*注意转折/s);
+const noteOnly=splitImport('{"notes":[{"title":"例题","example":"A or B?","analysis":"选 B"}]}');
+assert.equal(noteOnly.wordText,'[]');
+assert.match(noteOnly.noteText,/A or B\?.*选 B/s);
 const [rich]=parseText(imported.wordText);
 assert.equal(rich.roots,'act 表示做');
 assert(spellingMatches(' ACT. ', [rich.word,...rich.alternatives]));

@@ -67,3 +67,24 @@ summary{cursor:pointer}
 #dictationResult>button{margin-top:12px}
 .sync-settings p{margin:8px 0}.sync-settings .settings-actions{flex-wrap:wrap}.sync-settings .settings-actions button{padding:8px 10px;font-size:14px}
 @media(max-width:600px){nav{gap:2px}nav button{font-size:13px;padding:7px 6px;white-space:nowrap}nav span{margin-left:3px}.topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.studyhero{margin:12px 0 20px;padding:17px}.stats{gap:22px}.stat strong{font-size:25px}.quick-actions{margin-bottom:12px}.dictation-card{padding:14px}.exam-fields{gap:6px}.exam-fields select{padding:5px 2px}.review-summary h1{font-size:21px}}
+
+.material-actions,.material-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.material-actions{justify-content:flex-end;margin-left:8px}
+.material-actions button{padding:8px 11px;font-size:14px;white-space:nowrap}
+.material-words{background:#e8f5ef;color:#236653}
+.material-notes{background:#eaf0ff;color:#354f8c}
+.note-link{color:#405d9c}
+.material-filters{margin:8px 0 0}
+.material-filters button{padding:6px 10px;font-size:13px}
+.material-filters button[aria-pressed="true"]{background:#eaf0ff;border-color:#b7c9ed;color:#354f8c}
+.note-callout{border-left:3px solid #b6c8ed;background:#f3f6fc;padding:8px 11px;margin:10px 0;border-radius:0 5px 5px 0}
+.note-callout>strong{color:#354f8c;font-size:14px}
+.note-callout p{margin:3px 0 0}
+.note-only #noteInput{margin:0;padding:0;border:0}
+.note-only #noteInput>summary{display:none}
+#noteTools label{margin:0}
+#noteTools[hidden],#noteSample[hidden]{display:none}
+#noteSample{margin:8px 0 12px}
+.note-only #rawNote{height:156px;margin-top:6px}
+.note-only #confirmImport{width:100%}
+@media(max-width:600px){.material-actions button{padding:8px;font-size:13px}.material-actions{gap:5px}}

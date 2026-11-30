@@ -1,4 +1,4 @@
-import {TOPICS,PARTS,WORD_DETAILS,examTitle,topicOf,splitImport,spellTokens,spellingMatches,spellingHint,startQueue,advanceQueue,hasCheckpoint} from './study-data.js';
+import {TOPICS,PARTS,WORD_DETAILS,examTitle,topicOf,splitImport,spellTokens,spellingMatches,spellingHint,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-notes';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js';
 import {loadApiSettings,saveApiSettings} from './settings.js';
 import {organizeDirect} from './ai.js';
@@ -22,11 +22,14 @@ function card(deck) {
  const count = deck.words.length;
  const learned = deck.words.filter(word => word.reviews || word.suspended).length;
  return `<article class="deck">
-   <span class="tag">${esc(TOPICS[topic])}</span>
+   <div class="material-tags"><span class="tag">${esc(TOPICS[topic])}</span>
+   ${count?'<span class="tag material-words">单词书</span>':''}
+   ${deck.note?'<span class="tag material-notes">技巧笔记</span>':''}</div>
    <h3>${esc(deck.title)}</h3>
-   <p>${count ? `${count} 个词 · 已学 ${learned}` : '暂无词汇'}${deck.note ? ' · 有笔记' : ''}</p>
+   ${count ? `<p>${count} 个词 · 已学 ${learned}</p>` : ''}
    <div class="deckfoot">
-     <button class="text" data-deck="${esc(deck.id)}">打开资料</button>
+     ${count?`<button class="text" data-deck="${esc(deck.id)}">打开单词书</button>`:''}
+     ${deck.note?`<button class="text note-link" data-note="${esc(deck.id)}">看笔记</button>`:''}
      ${count ? `<button class="text" data-study="${esc(deck.id)}">学习词汇</button>` : ''}
      ${topic === 'translation' && count ? `<button class="text" data-dictate="${esc(deck.id)}">翻译默写</button>` : ''}
    </div>
@@ -38,7 +41,7 @@ function home() {
  const due = dueWords(), saved = allWords().filter(word => word.starred).length;
  const learned = new Set(data.history.filter(event => event.date === today() && event.completed).map(event => event.wordId)).size;
  $('#main').innerHTML = `<div class="topline"><span>${new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</span></div>
- <div class="sectionhead"><h1>六级学习</h1><button class="primary" id="addDeck">＋ 导入资料</button></div>
+ <div class="sectionhead"><h1>六级学习</h1><div class="material-actions"><button class="secondary" id="addNote">导入笔记</button><button class="primary" id="addDeck">导入词表</button></div></div>
  <section class="studyhero"><div><h2>今日任务</h2><div class="stats">
  <div class="stat"><strong>${due.filter(w=>!w.reviews).length}</strong><span>待学新词</span></div>
  <div class="stat"><strong>${due.filter(w=>w.reviews).length}</strong><span>到期复习</span></div>
@@ -51,6 +54,7 @@ function home() {
  ${data.decks.length ? `<div class="deckgrid">${data.decks.slice(-4).reverse().map(card).join('')}</div>` : '<p class="muted">暂无资料。导入一套真题的词汇或笔记即可开始。</p><button class="secondary" id="demo">体验背词</button>'}`;
  $('#startToday').onclick=()=>startStudy();
  $('#addDeck').onclick=()=>openImport();
+ $('#addNote').onclick=()=>openImport({},null,'notes');
  $('#quickReview').onclick=()=>library(activeTopic,true);
  $('#savedWords').onclick=favorites;
  if ($('#demo')) $('#demo').onclick=demo;
@@ -60,21 +64,24 @@ function home() {
 
 function bindDecks() {
  document.querySelectorAll('[data-deck]').forEach(button=>button.onclick=()=>deckView(button.dataset.deck));
+ document.querySelectorAll('[data-note]').forEach(button=>button.onclick=()=>deckView(button.dataset.note,'notes'));
  document.querySelectorAll('[data-study]').forEach(button=>button.onclick=()=>startStudy(button.dataset.study,'book'));
  document.querySelectorAll('[data-dictate]').forEach(button=>button.onclick=()=>startDictation(button.dataset.dictate));
 }
 
-function library(topic = activeTopic, reviewing = false) {
+function library(topic = activeTopic, reviewing = false, material = 'all') {
  activeTopic = topic;
  view = 'library'; nav();
- $('#main').innerHTML = `<div class="sectionhead"><h1>${reviewing?'随时复习':'题型资料'}</h1><button class="primary" id="libraryImport">＋ 导入资料</button></div>
+ $('#main').innerHTML = `<div class="sectionhead"><h1>${reviewing?'随时复习':'题型资料'}</h1><div class="material-actions"><button class="secondary" id="libraryNote">导入笔记</button><button class="primary" id="libraryImport">导入词表</button></div></div>
  ${reviewing?'<div class="quick-actions"><button class="secondary" id="allReview">复习全部词汇</button><button class="secondary" id="favoriteReview">收藏词</button></div>':''}
  <div class="topic-tabs" aria-label="题型">${Object.entries(TOPICS).map(([key,label])=>`<button data-topic="${key}" aria-pressed="${key===topic}">${label}</button>`).join('')}</div>
+ ${reviewing?'':`<div class="topic-tabs material-filters" aria-label="按资料筛选">${Object.entries({all:'全部资料',words:'单词书',notes:'技巧笔记'}).map(([key,label])=>`<button data-material="${key}" aria-pressed="${key===material}">${label}</button>`).join('')}</div>`}
  <input class="search" id="search" aria-label="搜索试卷" placeholder="搜索年份、套卷或题型">
  <div class="deckgrid" id="decklist"></div>`;
  const render=()=>{
   const query=$('#search').value.trim().toLowerCase();
-  const decks=data.decks.filter(deck=>topicOf(deck)===topic && deck.title.toLowerCase().includes(query));
+  const decks=data.decks.filter(deck=>topicOf(deck)===topic && deck.title.toLowerCase().includes(query) &&
+   (reviewing?deck.words.some(word=>!word.suspended):material==='all'||(material==='words'?deck.words.length:deck.note)));
   $('#decklist').innerHTML=decks.reverse().map(deck=>reviewing
    ? `<article class="deck"><h3>${esc(deck.title)}</h3><p>${deck.words.filter(word=>!word.suspended).length} 个可复习词</p><button class="text" data-manual="${esc(deck.id)}">复习整本</button></article>`
    : card(deck)).join('') || '<p class="muted">暂无资料。</p>';
@@ -83,8 +90,10 @@ function library(topic = activeTopic, reviewing = false) {
  };
  $('#search').oninput=render;
  $('#libraryImport').onclick=()=>openImport({topic});
+ $('#libraryNote').onclick=()=>openImport({topic},null,'notes');
+ document.querySelectorAll('[data-material]').forEach(button=>button.onclick=()=>library(topic,false,button.dataset.material));
  if(reviewing){$('#allReview').onclick=()=>startStudy(null,'manual');$('#favoriteReview').onclick=favorites;}
- document.querySelectorAll('[data-topic]').forEach(button=>button.onclick=()=>library(button.dataset.topic,reviewing));
+ document.querySelectorAll('[data-topic]').forEach(button=>button.onclick=()=>library(button.dataset.topic,reviewing,material));
  render();
 }
 
@@ -96,6 +105,8 @@ function noteHtml(source) {
   if(heading) lines.shift();
   const body=lines.map(line=>{
    const bullet=line.match(/^\s*(?:[-*•]|\d+[.)、])\s+(.+)/);
+   const labeled=line.match(/^\s*(?:\*\*)?(例题 \/ 例句|例题|例句|示例|题目|解析|参考译文|参考答案)(?:\*\*)?(?:\s*[:：]\s*|\s+)(.+)$/);
+   if(labeled) return `<div class="note-callout"><strong>${labeled[1]}</strong><p>${inline(labeled[2])}</p></div>`;
    return bullet?`<div class="note-bullet">${inline(bullet[1])}</div>`:line.trim()?`<p>${inline(line)}</p>`:'';
   }).join('');
   return `<section class="note-section">${heading?`<h3>${inline(heading[1])}</h3>`:''}${body}</section>`;
@@ -113,14 +124,16 @@ function deckView(id, tab = 'words') {
  <div class="quick-actions">
  ${available ? '<button class="primary" id="deckStudy">学习整本</button><button class="secondary" id="deckReview">随时复习</button>' : ''}
  ${activeTopic==='translation' && available ? '<button class="secondary" id="deckDictation">看词义默写</button>' : ''}
- <button class="text" id="extendDeck">${deck.exam?'添加资料':'归入六级试卷'}</button></div>
- <div class="topic-tabs" aria-label="资料类型"><button id="wordTab" aria-pressed="${tab==='words'}">词汇 (${deck.words.length})</button><button id="noteTab" aria-pressed="${tab==='notes'}">技巧笔记</button></div>
+ <button class="text" id="extendDeck">${deck.exam?'导入词表':'归入六级试卷'}</button>
+ ${deck.exam?'<button class="text note-link" id="extendNote">导入笔记</button>':''}</div>
+ <div class="topic-tabs" aria-label="资料类型">${deck.words.length?`<button id="wordTab" aria-pressed="${tab==='words'}">单词书 (${deck.words.length})</button>`: ''}<button id="noteTab" aria-pressed="${tab==='notes'}">技巧笔记</button></div>
  ${tab==='notes' ? `<div class="sectionhead"><h2>技巧笔记</h2><button class="text" id="editNote">${deck.note?'编辑笔记':'添加笔记'}</button></div>
  ${deck.note ? `<div class="note-stack">${noteHtml(deck.note)}</div>`:'<p class="muted">粘贴技巧、例题和解析，保存后可在这里查看。</p>'}`
  : '<input id="wordSearch" class="search" placeholder="搜索单词或释义" aria-label="搜索单词或释义"><div class="plainlist tablewrap"><table><thead><tr><th>单词</th><th>释义</th><th>状态</th></tr></thead><tbody id="wordRows"></tbody></table></div>'}`;
  $('#backLibrary').onclick=()=>library(activeTopic);
  $('#extendDeck').onclick=()=>openImport(deck.exam || {topic:activeTopic}, deck.exam ? null : deck.id);
- $('#wordTab').onclick=()=>deckView(id,'words');
+ if($('#extendNote')) $('#extendNote').onclick=()=>openImport(deck.exam,null,'notes');
+ if($('#wordTab')) $('#wordTab').onclick=()=>deckView(id,'words');
  $('#noteTab').onclick=()=>deckView(id,'notes');
  if($('#deckStudy')) $('#deckStudy').onclick=()=>startStudy(id,'book');
  if($('#deckReview')) $('#deckReview').onclick=()=>startStudy(id,'manual');
@@ -175,7 +188,7 @@ const year = new Date().getFullYear();
 $('#examYear').innerHTML=Array.from({length:year-2005},(_,index)=>`<option>${year-index}</option>`).join('');
 $('#examMonth').value=new Date().getMonth() + 1 >= 12 ? '12' : '6';
 $('#examTopic').innerHTML=Object.entries(TOPICS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-let draftNote='', parsedSource='', importTarget=null;
+let draftNote='', parsedSource='', importTarget=null, importMode='words';
 const examFields=['year','month','paper','topic','part'];
 
 function selectedExam() {
@@ -189,14 +202,30 @@ function refreshExam(part) {
   if(parts.includes(part)) $('#examPart').value=part;
  }
  $('#examTitle').textContent=examTitle(selectedExam());
+ if(!$('#noteSample').hidden) renderNoteSample();
 }
 
 $('#examTopic').onchange=()=>refreshExam('');
 for(const field of ['Year','Month','Paper','Part']) $('#exam'+field).onchange=()=>refreshExam();
 
-function openImport(exam = {}, target = null) {
+function openImport(exam = {}, target = null, mode = 'words') {
  if($('#aiParse').disabled) return;
  importTarget=target;
+ importMode=mode;
+ const notesOnly=mode==='notes';
+ $('#importDialog').classList.toggle('note-only',notesOnly);
+ $('#importHeading').textContent=notesOnly?'导入笔记':'导入六级资料';
+ $('#importWordFields').hidden=notesOnly;
+ $('.parse-actions').hidden=notesOnly;
+ $('#noteTools').hidden=!notesOnly;
+ $('#preview').hidden=notesOnly;
+ $('#importStatus').hidden=true;
+ $('#noteSample').hidden=true;
+ $('#noteExample').setAttribute('aria-expanded','false');
+ $('#noteExample').textContent='看示例';
+ if(notesOnly) $('#noteInput').open=true;
+ $('#confirmImport').textContent=notesOnly?'保存笔记':'保存资料';
+ $('#confirmImport').hidden=notesOnly?false:!(draft.length||draftNote||(!$('#raw').value.trim()&&$('#rawNote').value.trim()));
  for(const field of ['year','month','paper']) {
   if(exam[field]) $('#exam'+field[0].toUpperCase()+field.slice(1)).value=exam[field];
  }
@@ -234,15 +263,17 @@ function resetImportResult() {
 
 $('#raw').addEventListener('input',resetImportResult);
 $('#rawNote').addEventListener('input',()=>{
- if(!$('#preview').innerHTML && !$('#raw').value.trim()) $('#confirmImport').hidden=!$('#rawNote').value.trim();
+ if(importMode!=='notes' && !$('#preview').innerHTML && !$('#raw').value.trim()) $('#confirmImport').hidden=!$('#rawNote').value.trim();
 });
 
 $('#confirmImport').onclick=()=>{
  try {
-  if($('#raw').value.trim() && parsedSource!==$('#raw').value) throw Error('请先解析词表。');
-  const words=draft.length?normalizeWords(draft):[];
+  const notesOnly=importMode==='notes';
+  if(!notesOnly && $('#raw').value.trim() && parsedSource!==$('#raw').value) throw Error('请先解析词表。');
+  const words=!notesOnly && draft.length?normalizeWords(draft):[];
   if(words.some(word=>!word.meaning)) throw Error('请为每个词填写释义。');
-  const note=[draftNote,$('#rawNote').value.trim()].filter(Boolean).join('\n\n');
+  const pasted=$('#rawNote').value.trim();
+  const note=[notesOnly?'':draftNote,splitImport(pasted).noteText || pasted].filter(Boolean).join('\n\n');
   if(note.length>50000) throw Error('笔记超过 5 万字，请拆开保存。');
   if(!words.length&&!note&&!importTarget) throw Error('请粘贴词汇或笔记。');
   const exam=selectedExam(), title=examTitle(exam);
@@ -269,8 +300,10 @@ $('#confirmImport').onclick=()=>{
    deck.note=combined; deck.noteAt=now;
   }
   if(!persist(next))return;
-  $('#importDialog').close(); $('#raw').value=''; $('#rawNote').value=''; $('#noteInput').open=false;
-  resetImportResult(); importTarget=null; toast('资料已保存');
+  $('#importDialog').close();
+  if(!notesOnly) $('#raw').value='';
+  $('#rawNote').value=''; $('#noteInput').open=false;
+  resetImportResult(); importTarget=null; toast(notesOnly?'笔记已保存':'资料已保存');
   deckView(deck.id, words.length?'words':'notes');
  }catch(error){status(error.message);}
 };
@@ -335,8 +368,51 @@ $('#prompt').onclick=async()=>{
  const exam=selectedExam();
  const notes=exam.topic==='listening'?'笔记写明题型、听前定位、信号词、干扰项和操作步骤。':exam.topic==='translation'?'笔记写明拆句、句型、用词与常见误译。单词短语的 meaning 作为中文默写题面；alternatives 为完全等价并适用于本题的英文答案数组。':'笔记写明解题方法与易错点。';
  const template={words:[{word:'英文单词或短语',meaning:'本题词性与中文释义',phonetic:'音标',example:'原句',translation:'原句翻译',roots:'可靠词根词缀',mnemonic:'谐音或联想（注明是助记）',forms:'常见词形及词性、含义',collocations:'常用搭配',synonyms:'近义词及适用语境',antonyms:'反义词',distinctions:'易混词具体区别',alternatives:[]}],notes:[{title:'技巧名称',technique:'步骤与适用场景',example:'例题或例句，可标注自拟',analysis:'答案及推理过程'}]};
- const prompt=`请整理我提供的六级资料（${examTitle(exam)}）。只输出一个可以直接粘贴的 JSON 对象，结构如下：\n${JSON.stringify(template,null,2)}\n${notes} 助记要具体，词源不确定就留空；保留真实原句，示例可以自拟并标明。无内容的字段留空，只提供词汇或笔记时，另一项输出空数组。材料如下：`;
+ const prompt=`请整理我提供的六级资料（${examTitle(exam)}）。只输出一个可以直接粘贴的 JSON 对象，结构如下：\n${JSON.stringify(template,null,2)}\n${notes} 每条技巧都要配具体例题或例句、参考答案和逐步解析。材料没有例子时自拟并标注「自拟」，保留材料中的原句。词源不确定就留空。无内容的字段留空，只提供词汇或笔记时，另一项输出空数组。材料如下：`;
  try{await navigator.clipboard.writeText(prompt);toast('豆包提示词已复制');}
+ catch{window.prompt('复制下面的豆包提示词',prompt);}
+};
+
+const NOTE_SAMPLES={
+ listening:`## 转折后听什么
+听到 but 或 however 后，继续听实际结果。题目问计划还是结果，决定你该选前半句还是后半句。
+
+**例题** （自拟）听力原文：I was going to take the train, but the last one had already left. My colleague gave me a lift. 问题：How did the speaker get there? A. By train. B. By car. C. On foot.
+**解析** 选 B。“take the train” 是原计划，but 后说明没赶上。真正的结果是同事捎了她一程。A 是原词重现的干扰项。`,
+ translation:`## 先写主干，再补时间和结果
+先找主语和谓语，把中文的动作关系写清，再添时间或程度。
+
+**例题** （自拟）近年来，越来越多的城市开设了社区图书馆，方便居民借书。
+**参考译文** In recent years, more and more cities have opened community libraries, making it easier for residents to borrow books.
+**解析** 主干是 cities have opened community libraries。In recent years 表示持续到现在，使用现在完成时。making it easier 表示开设图书馆带来的结果。`,
+ reading:`## 先看选项有没有夸大范围
+回原文核对程度词和适用范围。原文说“部分”或“可能”，选项写成“所有”或“必然”时要格外留意。
+
+**例题** （自拟）原文：Flexible schedules may improve productivity for some workers. 哪项符合原文？A. Flexible schedules help everyone. B. Some workers may benefit from flexible schedules.
+**解析** 选 B。B 保留了 may 和 some 的限制。A 把部分人扩大成所有人。`,
+ writing:`## 用具体行为支撑观点
+提出观点后，给一个具体场景，再写清它如何支持观点。
+
+**例题** （自拟）写一段说明定期运动对大学生的好处。
+**示例** A 20-minute walk after dinner can help students unwind after a long day of classes. With less stress, they may find it easier to concentrate when they return to their desks.
+**解析** 用“晚饭后散步 20 分钟”举例，再解释减压如何帮助恢复注意力。`,
+};
+
+function renderNoteSample() {
+ $('#noteSample').innerHTML=noteHtml(NOTE_SAMPLES[selectedExam().topic]);
+}
+
+$('#noteExample').onclick=()=>{
+ const sample=$('#noteSample'), open=sample.hidden;
+ sample.hidden=!open;
+ if(open) renderNoteSample();
+ $('#noteExample').setAttribute('aria-expanded',String(open));
+ $('#noteExample').textContent=open?'收起示例':'看示例';
+};
+
+$('#notePrompt').onclick=async()=>{
+ const prompt=`请整理我提供的六级课程内容（${examTitle(selectedExam())}）。只输出 Markdown 笔记，不生成单词表。每个技巧用 ## 标题，说明何时用和具体操作。每条技巧必须包含一道能实际做的例题或可对照的例句，给出明确答案或参考译文，逐步解释正确答案以及容易踩的坑。听力例题给原文、题干和选项，翻译例题给中文原句和参考译文。没有原例时自拟并标注「自拟」，不要冒充真题。课程内容如下：`;
+ try{await navigator.clipboard.writeText(prompt);toast('笔记专用提示词已复制');}
  catch{window.prompt('复制下面的豆包提示词',prompt);}
 };
 

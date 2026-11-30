@@ -37,13 +37,13 @@ export function splitImport(raw) {
   if (!clean.startsWith('{')) return {wordText: raw, noteText: ''};
   let parsed;
   try { parsed = JSON.parse(clean); } catch { return {wordText: raw, noteText: ''}; }
-  if (!Array.isArray(parsed.words)) return {wordText: raw, noteText: ''};
+  if (!Array.isArray(parsed?.words) && !Array.isArray(parsed?.notes)) return {wordText: raw, noteText: ''};
   const notes = Array.isArray(parsed.notes) ? parsed.notes : [];
   const noteText = notes.filter(note => note && typeof note === 'object').map(note => {
     return [`## ${String(note.title || '笔记')}`, note.technique, note.example && `**例题 / 例句** ${note.example}`, note.analysis && `**解析** ${note.analysis}`]
       .filter(Boolean).join('\n\n');
   }).join('\n\n');
-  return {wordText: JSON.stringify(parsed.words), noteText};
+  return {wordText: JSON.stringify(parsed.words ?? []), noteText};
 }
 
 export function spellTokens(text) {
