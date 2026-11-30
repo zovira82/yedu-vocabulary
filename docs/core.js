@@ -1,8 +1,22 @@
+import {WORD_DETAILS} from './study-data.js';
+
 export function normalizeWords(rows){
  if(!Array.isArray(rows)||rows.length>500)throw Error('每次请导入 1–500 个单词。');
  const seen=new Set();const words=[];
- for(const r of rows){if(!r||typeof r!=='object')continue;const word=String(r.word??r.单词??'').trim();if(!/^[a-zA-Z][a-zA-Z ’'\-().]{0,99}$/.test(word))continue;const key=word.toLowerCase();if(seen.has(key))continue;seen.add(key);const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);words.push({word,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),notes:field('notes','助记')});}
- if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 智能整理。');return words.map(w=>({...w,ai:!!rows.find(r=>r&&String(r.word??r.单词??'').trim().toLowerCase()===w.word.toLowerCase())?.ai}));
+ for(const r of rows){
+  if(!r||typeof r!=='object')continue;
+  const word=String(r.word??r.单词??'').trim();
+  if(!/^[a-zA-Z][a-zA-Z ’'\-().]{0,99}$/.test(word))continue;
+  const key=word.toLowerCase();
+  if(seen.has(key))continue;
+  seen.add(key);
+  const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);
+  const details=Object.fromEntries(Object.entries(WORD_DETAILS).map(([key,label])=>[key,field(key,key==='notes'?'助记':label)]));
+  const alternatives=Array.isArray(r.alternatives)?r.alternatives.filter(v=>typeof v==='string'&&/^[a-zA-Z][a-zA-Z ’'\-().]{0,99}$/.test(v.trim())).slice(0,10):[];
+  words.push({word,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai});
+ }
+ if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
+ return words;
 }
 export function parseText(text){
  const clean=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');

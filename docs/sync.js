@@ -1,0 +1,104 @@
+const STORAGE_KEY = 'yedu-github-sync-v1';
+const FILE_NAME = 'yedu-learning.json';
+const API = 'https://api.github.com';
+
+export function syncSettings(storage) {
+  const settings = JSON.parse(storage.getItem(STORAGE_KEY) || 'null');
+  return settings?.repository && settings?.token ? settings : null;
+}
+
+export function storeSyncSettings(storage, settings) {
+  if (settings) storage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  else storage.removeItem(STORAGE_KEY);
+}
+
+function mergeById(first, second, combine) {
+  const entries = new Map(first.map(item => [item.id, item]));
+  for (const item of second) {
+    entries.set(item.id, entries.has(item.id) ? combine(entries.get(item.id), item) : item);
+  }
+  return [...entries.values()];
+}
+
+function newest(a, b, field = 'updatedAt') {
+  return (a[field] || 0) > (b[field] || 0) ? a : b;
+}
+
+const CONTENT_FIELDS = ['word','meaning','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai'];
+
+function mergeWord(remote, local) {
+  const content = newest(remote, local, 'contentAt');
+  const progress = newest(remote, local, 'progressAt');
+  const favorite = newest(remote, local, 'favoriteAt');
+  const suspension = newest(remote, local, 'suspensionAt');
+  const merged = {...progress, starred:!!favorite.starred, favoriteAt:favorite.favoriteAt,
+    suspended:!!suspension.suspended, suspensionAt:suspension.suspensionAt, contentAt:content.contentAt};
+  for (const key of CONTENT_FIELDS) merged[key] = content[key];
+  return merged;
+}
+
+export function mergeLearning(remote, local) {
+  if (!remote || !Array.isArray(remote.decks) || !Array.isArray(remote.history) ||
+      remote.decks.some(deck => !deck || typeof deck.id !== 'string' || !Array.isArray(deck.words) ||
+        deck.words.some(word => !word || typeof word.id !== 'string' || typeof word.word !== 'string' || typeof word.meaning !== 'string'))) {
+    throw Error('学习数据格式不正确。');
+  }
+  const decks = mergeById(remote.decks, local.decks, (a,b) => ({
+    ...newest(a,b),
+    words:mergeById(a.words,b.words,mergeWord),
+    note:newest(a,b,'noteAt').note || '',
+    noteAt:newest(a,b,'noteAt').noteAt,
+  }));
+  const history = new Map();
+  for (const event of [...remote.history, ...local.history]) {
+    if (!event || typeof event.wordId !== 'string') continue;
+    const key = event.id || JSON.stringify([event.date,event.wordId,event.grade,event.hinted,event.completed]);
+    history.set(key,event);
+  }
+  return {decks, history:[...history.values()]};
+}
+
+function encode(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+}
+
+export async function syncLearning(settings, getLocal, request = fetch) {
+  const {repository, token} = settings;
+  if (!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository) || !token) throw Error('请填写私人仓库和 GitHub 令牌。');
+  const headers = {Authorization:`Bearer ${token}`, Accept:'application/vnd.github.object+json'};
+  const call = (path, options = {}) => request(`${API}${path}`,{headers,...options,cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const repo = await call(`/repos/${repository}`);
+  if (!repo.ok) throw Error('无法访问同步仓库，请检查仓库名称和令牌权限。');
+  const info = await repo.json();
+  if (info.visibility !== 'private') throw Error('同步仓库必须是私有仓库。');
+  const path = `/repos/${repository}/contents/${FILE_NAME}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await call(path);
+    let remote = {decks:[],history:[]}, sha;
+    if (response.ok) {
+      const file = await response.json();
+      if (file.type !== 'file') throw Error('同步文件无法读取。');
+      if (file.encoding === 'base64') {
+        remote = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,'')), c => c.charCodeAt(0))));
+      } else {
+        const raw = await call(path,{headers:{...headers,Accept:'application/vnd.github.raw+json'}});
+        if (!raw.ok) throw Error('读取同步文件失败。');
+        remote = await raw.json();
+      }
+      sha = file.sha;
+    } else if (response.status !== 404 && response.status !== 409) {
+      throw Error('读取同步文件失败。');
+    }
+    const merged = mergeLearning(remote, getLocal());
+    const payload = JSON.stringify(merged);
+    if ((sha && payload === JSON.stringify(remote)) || (!sha && !merged.decks.length)) return merged;
+    const content = encode(payload);
+    const saved = await call(path,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({message:'Sync learning data',content,sha})});
+    if (saved.ok) return merged;
+    if (saved.status !== 409 && saved.status !== 422) throw Error('写入同步文件失败，请检查 Contents 读写权限。');
+  }
+  throw Error('同步时另一台设备正在写入，稍后会重试。');
+}

@@ -3,6 +3,8 @@ import {parseText,normalizeWords,schedule,recognize} from '../public/core.js';
 import {organize} from '../worker/index.js';
 import {organizeDirect} from '../public/ai.js';
 import {loadApiSettings,saveApiSettings} from '../public/settings.js';
+import {advanceQueue,examTitle,hasCheckpoint,spellingHint,spellingMatches,splitImport,startQueue} from '../public/study-data.js';
+import {mergeLearning,syncLearning} from '../public/sync.js';
 assert.equal(parseText('| 单词 | 释义 | 例句 |\n| --- | --- | --- |\n| persist | 坚持 | It persists. |\n| PERSIST | 持续 | |').length,1);
 assert.equal(parseText('1. **scenario**：n. 情景')[0].word,'scenario');
 assert.equal(parseText('{"words":[{"word":"take into account","meaning":"考虑"}]}')[0].word,'take into account');
@@ -37,3 +39,53 @@ assert.deepEqual(loadApiSettings(storage),{key:'test-refresh-persistence',model:
 saveApiSettings(storage,{key:'',model:'deepseek-flash'});assert.equal(storageData.size,0);
 assert.throws(()=>saveApiSettings({setItem(){throw Error('blocked');}},{key:'test-key',model:'deepseek-flash'}),/blocked/);
 console.log('API setting persistence, removal and storage failure checks passed');
+
+const exam={year:'2025',month:'12',paper:'2',topic:'listening',part:'长对话'};
+assert.equal(examTitle(exam),'2025年12月 · 第2套 · 听力 · 长对话');
+const imported=splitImport(JSON.stringify({words:[{word:'take action',meaning:'采取行动',roots:'act 表示做',alternatives:['act']}],notes:[{title:'信号词',technique:'注意转折',example:'but',analysis:'跟听后文'}]}));
+assert.match(imported.noteText,/## 信号词.*注意转折/s);
+const [rich]=parseText(imported.wordText);
+assert.equal(rich.roots,'act 表示做');
+assert(spellingMatches(' ACT. ', [rich.word,...rich.alternatives]));
+assert(!spellingMatches('take actions',[rich.word]));
+assert.equal(spellingHint('take it into account',2),'take it i… a…');
+const book=Array.from({length:9},(_,id)=>({id}));
+const state={queue:startQueue(book),checkpoint:[],done:0,reviewDone:0,newDone:0};
+advanceQueue(state,state.queue[0],false,false);
+assert.equal(state.queue[3].id,0);
+for(let i=0;i<7;i++) advanceQueue(state,state.queue[0],true,false);
+assert.equal(state.queue.length,2);
+assert(hasCheckpoint(state));
+state.checkpoint=[];
+advanceQueue(state,state.queue[0],true,true);
+advanceQueue(state,state.queue[0],true,false);
+assert.equal(state.checkpoint.length,1);
+assert(hasCheckpoint(state));
+
+const entry={...rich,id:'word',contentAt:1,reviews:0};
+const snapshot=word=>({decks:[{id:'deck',title:'翻译',words:[word]}],history:[]});
+const cloud=snapshot({...entry,starred:true,favoriteAt:6,meaning:'采取举措',contentAt:5});
+const device=snapshot({...entry,reviews:3,progressAt:7,suspended:true,suspensionAt:8});
+const result=mergeLearning(cloud,device).decks[0].words[0];
+assert.equal(result.meaning,'采取举措');
+assert.equal(result.reviews,3);
+assert(result.starred&&result.suspended);
+const syncConfig={repository:'user/private-study',token:'fixture-token'};
+let calls=0;
+await assert.rejects(()=>syncLearning(syncConfig,()=>device,async()=>{calls++;return Response.json({visibility:'public'});}),/私有仓库/);
+assert.equal(calls,1);
+let writes=0;
+const synchronized=await syncLearning(syncConfig,()=>device,async(url,options)=>{
+ if(!url.includes('/contents/')) return Response.json({visibility:'private'});
+ if(options.method==='PUT'){
+  const uploaded=JSON.parse(Buffer.from(JSON.parse(options.body).content,'base64').toString());
+  assert.equal(uploaded.decks[0].words[0].reviews,3);
+  assert(!options.body.includes(syncConfig.token));
+  return new Response(null,{status:++writes===1?409:201});
+ }
+ if(!writes)return new Response(null,{status:404});
+ return Response.json({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(cloud)).toString('base64'),sha:'next-sha'});
+});
+assert.equal(synchronized.decks[0].words[0].starred,true);
+assert.equal(writes,2);
+console.log('CET-6 import, whole-book checkpoints, dictation, and sync merge checks passed');
