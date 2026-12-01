@@ -1,8 +1,8 @@
-import {TOPICS,PARTS,WORD_DETAILS,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-layout';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js?v=20261201-layout';
+import {TOPICS,PARTS,WORD_DETAILS,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-dictation-nav';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js?v=20261201-dictation-nav';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect} from './ai.js?v=20261201-layout';
-import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-layout';
+import {organizeDirect} from './ai.js?v=20261201-dictation-nav';
+import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-dictation-nav';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
@@ -69,7 +69,7 @@ function persist(next,sync=true){try{localStorage.setItem(KEY,JSON.stringify(nex
 function allWords(includeSentences=false){return data.decks.flatMap(d=>d.words.filter(w=>includeSentences||w.kind!=='sentence').map(w=>({...w,deckId:d.id,deckTitle:d.title})));}
 function today(){return new Date().toLocaleDateString('sv-SE');}
 function dueWords(){return allWords().filter(w=>!w.suspended&&(!w.due||w.due<=Date.now()));}
-function nav(){document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=data.decks.length;document.body.classList.toggle('studying',view==='review');}
+function nav(){document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=data.decks.length;document.body.classList.toggle('studying',view==='review');$('#main').classList.toggle('home-page',view==='home');}
 function importMenu(){return `<details class="import-menu"><summary>＋ 导入</summary><div>
  <button data-import-kind="words" aria-label="导入真题词表"><strong>真题词表</strong><small>按试卷与题型整理</small></button>
  <button data-import-kind="other" aria-label="导入其他词汇"><strong>其他词汇</strong><small>文章、课程与重点词积累</small></button>
@@ -89,9 +89,8 @@ function home() {
  view = 'home'; nav();
  const due = dueWords();
  const learned = new Set(data.history.filter(event => event.date === today() && event.completed).map(event => event.wordId)).size;
- $('#main').innerHTML = `<div class="topline"><span>${new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</span></div>
- <div class="sectionhead"><h1>六级学习</h1>${importMenu()}</div>
- <section class="studyhero"><h2>今日任务</h2><div class="stats">
+ $('#main').innerHTML = `<div class="sectionhead home-heading"><div><h1>六级学习</h1><span class="home-date">${new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric'})}</span></div>${importMenu()}</div>
+ <section class="studyhero" aria-label="今日任务"><div class="stats">
  <div class="stat"><strong>${due.filter(w=>!w.reviews).length}</strong><span>待学新词</span></div>
  <div class="stat"><strong>${due.filter(w=>w.reviews).length}</strong><span>到期复习</span></div>
  <div class="stat"><strong>${learned}</strong><span>今日完成</span></div></div>
@@ -733,7 +732,7 @@ function startDictation(deckId, scope = 'all') {
   .map((word,index)=>({...word,order:index})).sort((a,b)=>(a.sourceIndex||0)-(b.sourceIndex||0)||Number(a.kind==='sentence')-Number(b.kind==='sentence')||a.order-b.order);
  if(!queue.length){toast('这一类暂无练习，请先导入对应资料');return;}
  rememberRoute({page:'dictation',id:deckId});
- dictation={deckId,scope,queue,index:0,hints:0,correct:0,missed:[],usedHint:false};
+ dictation={deckId,scope,queue,index:0,attempts:[]};
  renderDictation();
 }
 
@@ -741,12 +740,20 @@ function renderDictation() {
  view='dictation';nav();
  const state=dictation,word=state.queue[state.index],main=$('#main');
  if(!word){
-  main.innerHTML=`<section class="dictation-card"><h1>默写完成</h1><p>与参考表达一致 ${state.correct} / ${state.queue.length} 项</p>
-  <div class="quick-actions">${state.missed.length?'<button class="primary" id="retryDictation">重练需复习的词句</button>':''}
-  <button class="secondary" id="leaveDictation">返回</button></div></section>`;
-  if($('#retryDictation'))$('#retryDictation').onclick=()=>{dictation={...state,queue:state.missed,index:0,hints:0,correct:0,missed:[],usedHint:false};renderDictation();};
+  const checked=state.attempts.filter(item=>item?.result);
+  const correct=checked.filter(item=>item.result.matched&&!item.usedHint).length;
+  const skipped=state.queue.filter((_,index)=>!state.attempts[index]?.result);
+  const missed=state.queue.filter((_,index)=>{const item=state.attempts[index];return item?.result&&(!item.result.matched||item.usedHint);});
+  main.innerHTML=`<section class="dictation-card"><h1>本轮结束</h1><p>已检查 ${checked.length} / ${state.queue.length} 项 · 独立答对 ${correct} 项 · 跳过 ${skipped.length} 项</p>
+  <div class="quick-actions">${skipped.length?'<button class="primary" id="continueSkipped">继续未答项</button>':''}${missed.length?'<button class="secondary" id="retryDictation">重练需复习的词句</button>':''}</div>
+  <div class="dictation-nav"><button class="text" id="previousDictation">‹ 上一项</button><button class="text" id="leaveDictation">返回资料</button></div></section>`;
+  const retry=queue=>{dictation={...state,queue,index:0,attempts:[]};renderDictation();};
+  if($('#continueSkipped'))$('#continueSkipped').onclick=()=>retry(skipped);
+  if($('#retryDictation'))$('#retryDictation').onclick=()=>retry(missed);
+  $('#previousDictation').onclick=()=>{state.index=state.queue.length-1;renderDictation();};
   $('#leaveDictation').onclick=()=>goBack(()=>deckView(state.deckId));return;
  }
+ const attempt=state.attempts[state.index]??={input:'',hints:0,usedHint:false,result:null};
  const sentence=word.kind==='sentence',deck=data.decks.find(item=>item.id===state.deckId);
  main.innerHTML=`<section class="dictation-card"><button class="text" id="leaveDictation">‹ 返回</button>
  <div class="topline"><h1>词句默写</h1><span>${state.index+1} / ${state.queue.length}</span></div>
@@ -756,34 +763,48 @@ function renderDictation() {
  <div class="spell-meta">参考表达共 ${spellTokens(word.word).length} 个词</div><div id="spellSlots" class="spell-slots" aria-label="英文词数与拼写提示"></div>
  <form id="dictationForm"><label for="dictationInput">英文答案</label><textarea id="dictationInput" rows="${sentence?3:2}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${sentence?'写出整句译文':'填写英文单词或短语'}"></textarea>
  <div class="quick-actions"><button class="primary" id="checkDictation">检查答案</button><button type="button" class="secondary" id="dictationHint">提示首字母</button><button type="button" class="text" id="dictationShow">看答案</button></div></form>
- <div id="dictationResult" aria-live="polite"></div></section>`;
+ <div id="dictationResult" aria-live="polite"></div>
+ <div class="dictation-nav" aria-label="切换默写项"><button class="secondary" id="previousDictation" ${state.index===0?'disabled':''}>‹ 上一项</button><button class="secondary" id="nextDictation">${state.index===state.queue.length-1?'结束本轮':'下一项 ›'}</button></div></section>`;
  $('#leaveDictation').onclick=()=>goBack(()=>deckView(state.deckId));
  document.querySelectorAll('[data-scope]').forEach(button=>button.onclick=()=>{if(button.dataset.scope!==state.scope)startDictation(state.deckId,button.dataset.scope);});
- const drawSlots=()=>{$('#spellSlots').innerHTML=spellingSlots(word.word,state.hints).map(slot=>`<span>${esc(slot)}</span>`).join('');};drawSlots();
+ $('#dictationInput').value=attempt.input;
+ $('#dictationInput').oninput=()=>{attempt.input=$('#dictationInput').value;};
+ const move=offset=>{attempt.input=$('#dictationInput').value;state.index+=offset;renderDictation();};
+ $('#previousDictation').onclick=()=>move(-1);
+ $('#nextDictation').onclick=()=>move(1);
+ const drawSlots=()=>{$('#spellSlots').innerHTML=spellingSlots(word.word,attempt.hints).map(slot=>`<span>${esc(slot)}</span>`).join('');};drawSlots();
  const alternatives=Array.isArray(word.alternatives)?word.alternatives.filter(answer=>typeof answer==='string'):[];
  function check(show){
   if($('#dictationForm').hidden)return;
   const input=$('#dictationInput').value;
   if(!show&&!spellTokens(input).length){$('#dictationResult').textContent='先输入英文答案。';return;}
   const matched=!show&&spellingMatches(input,[word.word,...alternatives]);
-  if(matched&&!state.usedHint)state.correct++;else state.missed.push(word);
+  attempt.input=input;attempt.result={matched};
+  renderResult();
+ }
+ function renderResult(){
+  const {matched}=attempt.result,input=attempt.input;
   $('#dictationForm').hidden=true;$('#spellSlots').hidden=true;
-  $('#dictationResult').innerHTML=`<div class="note-section"><h3>${matched?(state.usedHint?'借助提示答对':'答对了'):sentence?'对照参考译文':'参考答案'}</h3>
+  $('#dictationResult').innerHTML=`<div class="note-section"><h3>${matched?(attempt.usedHint?'借助提示答对':'答对了'):sentence?'对照参考译文':'参考答案'}</h3>
   ${input&&!matched?`<p class="muted">你的答案</p><p>${lookupHtml(input)}</p>`:''}<p class="reference-answer">${lookupHtml(word.word)}</p>
   ${alternatives.length?`<p>也可写 ${alternatives.map(lookupHtml).join(' / ')}</p>`:''}
   ${sentence&&!matched?'<p class="muted">翻译可能有多种正确表达。这里按已导入的参考译文核对，未匹配不代表语义一定错误。</p>':''}
   ${word.example?`<div class="examplebox"><p>${highlighted(word.example,word.word)}</p><small>${lookupHtml(word.translation)}</small></div>`:''}
-  ${word.notes?`<p>${lookupHtml(word.notes)}</p>`:''}${word.distinctions?`<p>${lookupHtml(word.distinctions)}</p>`:''}</div><button class="primary" id="nextDictation">下一项</button>`;
-  $('#nextDictation').onclick=()=>{state.index++;state.hints=0;state.usedHint=false;renderDictation();};
+  ${word.notes?`<p>${lookupHtml(word.notes)}</p>`:''}${word.distinctions?`<p>${lookupHtml(word.distinctions)}</p>`:''}</div>`;
  }
  $('#dictationForm').onsubmit=event=>{event.preventDefault();check(false);};
  $('#dictationInput').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();check(false);}};
  $('#dictationShow').onclick=()=>check(true);
- $('#dictationHint').onclick=()=>{
-  const max=Math.max(1,spellTokens(word.word).length);
-  state.hints=Math.min(state.hints+1,max);state.usedHint=true;drawSlots();
-  $('#dictationHint').textContent=state.hints>=max?'提示已用完':'提示下一个词';$('#dictationHint').disabled=state.hints>=max;
+ const maxHints=Math.max(1,spellTokens(word.word).length);
+ const updateHint=()=>{
+  $('#dictationHint').textContent=attempt.hints>=maxHints?'提示已用完':attempt.hints?'提示下一个词':'提示首字母';
+  $('#dictationHint').disabled=attempt.hints>=maxHints;
  };
+ $('#dictationHint').onclick=()=>{
+  attempt.hints=Math.min(attempt.hints+1,maxHints);attempt.usedHint=true;drawSlots();updateHint();
+ };
+ updateHint();
+ if(attempt.result)renderResult();
 }
 
 
