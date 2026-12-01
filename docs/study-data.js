@@ -37,7 +37,7 @@ export function topicOf(deck) {
 
 export function doubaoPrompt(exam, mode = 'words') {
   const translation = exam.topic === 'translation';
-  const context = exam.topic==='other'
+  const context = mode==='notes' ? `请整理我提供的${TOPICS[exam.topic]}课堂笔记，按知识点归档，不按真题年份、月份或套卷分类。以我给的课程材料为依据。` : exam.topic==='other'
     ? '请整理我从文章、课程或其他地方收集的词汇，供我导入自己的词本。严格依据我给的材料，不关联或编造考试年份和真题来源。保留我标注的所有词和短语，不只挑少量重点。'
     : `请整理我提供的六级${TOPICS[exam.topic]}材料，归档到「${examTitle(exam)}」。以我提供的题目、译文和课堂内容为依据，不根据年份编造真题。`;
   if (mode === 'notes') {
@@ -49,7 +49,7 @@ export function doubaoPrompt(exam, mode = 'words') {
 ### 怎么做
 用 2–4 个可操作步骤讲清楚，说明为什么这样处理，不写空泛的“注意语法”“灵活翻译”。
 ### 对照例子
-给中文原句、英文参考译文，指出该技巧具体用在哪个词或结构上。优先保留老师的原例；没有原例才给一个贴合课程的短自拟例句。
+给中文原句、英文参考译文，指出该技巧具体用在哪个词或结构上。只保留材料或老师给出的原句与原例，不得自拟例句；没有原例就注明“材料未提供原例”，不要补造。
 ### 常见错误
 错误写法 → 正确写法 → 原因。只列真正相关的错误。
 涉及句型时给英文结构、中文用途及短的中英对照例句。词汇区别用具体搭配解释，不堆近义词清单。
@@ -58,7 +58,7 @@ export function doubaoPrompt(exam, mode = 'words') {
     return `${context}
 只输出可直接保存的 Markdown 笔记，不输出 JSON、表格或单词清单。
 ${topicRules}
-每条技巧和句型都要有具体例子，不能只讲道理。新增例题标明「自拟」，新增解释标明「补充」。例句尽量短，保留原文时不得擅自截断或改写。用 ### 作为小标题，用「例题：」「参考译文：」「解析：」标识内容，每段只讲一件事。不写鼓励语和开场白。
+有原例时完整保留并结合原句分析，不得自拟例句、编造题干或选项。没有原例就留空或注明材料未提供，不为补全结构而编造。新增解释标明「补充」。保留原文时不得擅自截断或改写。用 ### 作为小标题，用「例题：」「参考译文：」「解析：」标识内容，每段只讲一件事。不写鼓励语和开场白。
 
 下面是我的材料（中文原文、已有译文或课堂笔记）：
 `;
@@ -74,7 +74,7 @@ alternatives 只收录在该中文题面下可以直接替代的完整英文答�
 kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达块的中文。整句允许多种译法，列出适用于本题的 alternatives。
 材料只有中文时先拟定忠实自然的建议译文，再拆词与短语，不声称是官方译文。输出前逐句检查，每个实义片段都有对应词组，每句都有整句条目。不要只给十项左右；篇幅不足时让我按段分批，不可悄悄遗漏后文。`
     : `提取材料中的重点单词和固定搭配。word 只放一个英文单词或短语，meaning 优先写本篇含义。${exam.topic === 'listening' ? '优先保留听力中的同义替换、口语表达和信号词。' : ''}不生成技巧笔记，不把完整长句当作单词。`;
-  const template = {words:[{word:'take into account',meaning:'把……考虑在内',phonetic:'',example:'We must take the cost into account.',translation:'我们必须把成本考虑在内。',roots:'',mnemonic:'联想助记：把一个因素放进心里的账本，做决定时算上它。',forms:'',collocations:'take the cost into account：把成本考虑在内',synonyms:'consider：考虑，后面直接接宾语',antonyms:'ignore：忽视',distinctions:'account for：解释原因或占比，不能替换本短语。',alternatives:['take account of']}]};
+  const template = {words:[{word:'take into account',meaning:'把……考虑在内',phonetic:'',example:'',translation:'',roots:'',mnemonic:'联想助记：把一个因素放进心里的账本，做决定时算上它。',forms:'',collocations:'take the cost into account：把成本考虑在内',synonyms:'consider：考虑，后面直接接宾语',antonyms:'ignore：忽视',distinctions:'account for：解释原因或占比，不能替换本短语。',alternatives:['take account of']}]};
   if (translation) {
     Object.assign(template.words[0], {kind:'phrase',source:'我们必须把成本考虑在内。',sourceIndex:1});
     template.words.push({word:'cost',meaning:'成本',kind:'word',source:'我们必须把成本考虑在内。',sourceIndex:1});
@@ -84,7 +84,7 @@ kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达�
 ${wordRules}
 输出要求：只输出一个合法 JSON 对象，顶层只有 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
 ${JSON.stringify(template, null, 2)}
-单词和短语给体现该义项的短例句及翻译，自拟句尽量 8–14 个英文词，在 translation 末尾注明「自拟例句」。整句条目不再重复例句，example、translation 留空，notes 可写一句结构提示。不得把自拟句冒充原句。
+example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。不得自拟例句，不为了缩短句子而改写或截断；没有英文原句时这两个字段留空。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
 forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。无可靠内容用空字符串，alternatives 用数组，sourceIndex 用整数。同一句内去重，不遗漏我明确标出的词句。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 
@@ -177,3 +177,5 @@ export function advanceQueue(session, word, finished, skipped) {
 export function hasCheckpoint({queue, checkpoint}) {
   return checkpoint.length === 7 || (!queue.length && checkpoint.length > 0);
 }
+
+export function hasOriginalExample(word){return !!word.example?.trim()&&!/自拟|自编|虚构例句/.test(word.example+(word.translation||''));}

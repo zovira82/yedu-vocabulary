@@ -1,7 +1,8 @@
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade} from '../public/practice.js';
 import assert from 'node:assert/strict';
 import {parseText,normalizeWords,schedule,recognize} from '../public/core.js';
-import {organize} from '../worker/index.js';
-import {organizeDirect} from '../public/ai.js';
+import {organize,grade} from '../worker/index.js';
+import {organizeDirect,gradeTranslation} from '../public/ai.js';
 import {loadApiSettings,saveApiSettings} from '../public/settings.js';
 import {advanceQueue,doubaoPrompt,noteSections,examTitle,hasCheckpoint,spellingHint,spellingSlots,spellingMatches,splitImport,startQueue,BASIC_WORDS,lookupForms} from '../public/study-data.js';
 import {mergeLearning,syncLearning} from '../public/sync.js';
@@ -52,7 +53,8 @@ const promptExample=wordsPrompt.slice(wordsPrompt.indexOf('{'),wordsPrompt.lastI
 const promptParsed=JSON.parse(promptExample);
 assert.deepEqual(Object.keys(promptParsed),['words']);
 const exampleWord=parseText(promptExample)[0];
-assert(exampleWord.example && exampleWord.translation && exampleWord.mnemonic);
+assert.equal(exampleWord.example,'');assert.equal(exampleWord.translation,'');assert(exampleWord.mnemonic);
+assert.match(wordsPrompt,/不得自拟例句/);assert.match(notesPrompt,/不得自拟例句/);assert(!notesPrompt.includes('2025年'));
 assert(spellingMatches('take account of',exampleWord.alternatives));
 assert.match(notesPrompt,/按老师实际讲到的知识点整理/);
 assert.match(notesPrompt,/### 对照例子/);
@@ -131,3 +133,41 @@ const synchronized=await syncLearning(syncConfig,()=>device,async(url,options)=>
 assert.equal(synchronized.decks[0].words[0].starred,true);
 assert.equal(writes,2);
 console.log('CET-6 import, whole-book checkpoints, dictation, and sync merge checks passed');
+
+// Alternate translations are accepted by the grader; malformed results never mark an answer wrong.
+const gradeArgs={word:{word:'Museums help preserve culture.',meaning:'博物馆有助于保护文化。',kind:'sentence'},input:'Museums help protect culture.',key:'test-memory-only-key',model:'deepseek-flash'};
+const gradeResponse=value=>Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}]});
+const approved={passed:true,summary:'译法不同，语义与语法均正确。',corrected:gradeArgs.input,errors:[]};
+const accepted=await gradeTranslation(gradeArgs,async(url,options)=>{
+ assert.equal(url,'https://api.deepseek.com/chat/completions');
+ const body=JSON.parse(options.body);assert.equal(body.response_format.type,'json_object');assert.match(body.messages[0].content,/参考译文不是唯一正确答案/);assert.equal(JSON.parse(body.messages[1].content).answer,gradeArgs.input);
+ return gradeResponse(approved);
+});
+assert(accepted.passed&&accepted.ai);
+const rejected={passed:false,summary:'主谓不一致。',corrected:'Museums help preserve culture.',errors:[{original:'Museums helps',correction:'Museums help',reason:'Museums 为复数。',knowledge:'复数主语的一般现在时谓语用原形。'}]};
+assert.equal((await gradeTranslation({...gradeArgs,input:'Museums helps preserve culture.'},async()=>gradeResponse(rejected))).errors.length,1);
+await assert.rejects(()=>gradeTranslation(gradeArgs,async()=>gradeResponse({...approved,passed:'true'})),/不符合要求/);
+await assert.rejects(()=>gradeTranslation(gradeArgs,async()=>gradeResponse({...rejected,errors:[]})),/不符合要求/);
+await assert.rejects(()=>gradeTranslation(gradeArgs,async()=>new Response('',{status:401})),/API Key/);
+await assert.rejects(()=>gradeTranslation(gradeArgs,async()=>Response.json({choices:[{finish_reason:'length'}]})),/不完整/);
+await assert.rejects(()=>gradeTranslation({...gradeArgs,input:'x'.repeat(2001)},()=>{throw Error('must not call')}),/2000/);
+console.log('Translation grading schema, alternative answers, API errors and boundaries passed');
+
+const original={id:'original-source',kind:'word',word:'museum',meaning:'博物馆',example:'Museums preserve culture.',translation:'博物馆保护文化。'};
+assert.equal(practiceWords([original],'sentence').length,1);
+assert.equal(practiceWords([{...original,translation:original.translation+'（自拟）'}],'sentence').length,0);
+assert.equal(practiceWords([original,{...original,id:'duplicate'}],'sentence').length,1);
+const queue=newPractice(Array.from({length:4},(_,id)=>({id:String(id),word:'cost',meaning:'成本'})));
+const first=queue.queue[0];recordPractice(queue,first,localGrade(first.word,'costs'));
+assert.equal(queue.queue.length,5);assert.equal(queue.queue[3].word.id,'0');assert.equal(queue.queue[3].input,'');assert(queue.queue[3].retry);
+recordPractice(queue,first,localGrade(first.word,'costs'));assert.equal(queue.queue.length,5);
+recordPractice(queue,queue.queue[3],localGrade(first.word,'cost'));assert.equal(practiceSummary(queue).mastered,1);
+assert.equal(practiceSummary(queue).remaining.length,3);
+const hinted=newPractice([{id:'one',word:'cost',meaning:'成本'}]);hinted.queue[0].hints=1;recordPractice(hinted,hinted.queue[0],localGrade(hinted.queue[0].word,'cost'));assert.equal(hinted.queue.length,2);assert.equal(practiceSummary(hinted).mastered,0);
+recordPractice(hinted,hinted.queue[1],localGrade(hinted.queue[1].word,'cost'));assert.equal(practiceSummary(hinted).mastered,1);
+console.log('Original sentence compatibility, skipped items and spaced correction retry checks passed');
+
+assert.equal(localGrade({word:'Museums preserve culture.',meaning:'博物馆保护文化。',kind:'sentence'},'museums preserve culture.').passed,false);
+assert.equal((await grade(req(gradeArgs,'https://other.test'),()=>{throw Error('must not call')})).status,403);
+assert.equal((await grade(req(gradeArgs),async()=>gradeResponse(approved))).status,200);
+console.log('Sentence capitalization and grading proxy origin checks passed');

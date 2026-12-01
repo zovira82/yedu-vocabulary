@@ -1,3 +1,4 @@
+import {gradeTranslation} from '../public/ai.js';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:HEADERS});
 export async function organize(request,upstream=fetch){
@@ -17,5 +18,12 @@ export async function organize(request,upstream=fetch){
  return json({words:parsed.words.map(w=>({...w,ai:true}))});
  }catch{return json({error:'连接 DeepSeek 超时或失败。原内容已保留，请稍后重试。'},502);}
 }
-export default {async fetch(request){const path=new URL(request.url).pathname;if(path==='/api/organize')return organize(request);const asset=ASSETS[path==='/'?'/index.html':path];if(!asset)return new Response('Not found',{status:404});return new Response(asset.body,{headers:{'Content-Type':asset.type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"}});}};
+export async function grade(request,upstream=fetch){
+ if(request.method!=='POST')return json({error:'仅支持 POST 请求'},405);
+ const origin=request.headers.get('Origin');if(origin&&origin!==new URL(request.url).origin)return json({error:'请求来源不受支持'},403);
+ let body;
+ try{const raw=await request.text();if(raw.length>15000)return json({error:'批改内容过长'},413);body=JSON.parse(raw);}catch{return json({error:'请求格式不正确'},400);}
+ try{return json(await gradeTranslation(body,upstream));}catch(error){return json({error:error.message},422);}
+}
+export default {async fetch(request){const path=new URL(request.url).pathname;if(path==='/api/organize')return organize(request);if(path==='/api/grade')return grade(request);const asset=ASSETS[path==='/'?'/index.html':path];if(!asset)return new Response('Not found',{status:404});return new Response(asset.body,{headers:{'Content-Type':asset.type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"}});}};
 const ASSETS={};
