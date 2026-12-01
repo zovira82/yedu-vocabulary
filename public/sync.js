@@ -24,7 +24,7 @@ function newest(a, b, field = 'updatedAt') {
   return (a[field] || 0) > (b[field] || 0) ? a : b;
 }
 
-const CONTENT_FIELDS = ['word','meaning','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai'];
+const CONTENT_FIELDS = ['word','meaning','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai'];
 
 function mergeWord(remote, local) {
   const content = newest(remote, local, 'contentAt');
