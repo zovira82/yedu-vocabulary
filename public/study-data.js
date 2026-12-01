@@ -158,6 +158,19 @@ export function lookupForms(value) {
   return [...new Set(forms)];
 }
 
+export function studyWords(words, mode = 'new', deckId, startId, now = Date.now()) {
+  let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&(!deckId||word.deckId===deckId));
+  if(mode==='from'){
+    const index=pool.findIndex(word=>word.id===startId);
+    return index<0?[]:pool.slice(index);
+  }
+  if(mode==='new'||mode==='book')return pool.filter(word=>!word.reviews);
+  if(mode==='due')return pool.filter(word=>word.reviews&&(!word.due||word.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0));
+  if(mode==='manual')return pool.filter(word=>word.reviews);
+  if(mode==='favorites')return pool.filter(word=>word.starred);
+  return [];
+}
+
 export function startQueue(words, manual = false) {
   return words.map(word => manual ? {...word, sessionSuccess: 0} : word);
 }

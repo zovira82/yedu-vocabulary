@@ -1,4 +1,4 @@
-import {spellTokens,spellingMatches,hasOriginalExample} from './study-data.js?v=20261201-selfcheck1';
+import {spellTokens,spellingMatches,hasOriginalExample} from './study-data.js?v=20261201-study-choice1';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope) {

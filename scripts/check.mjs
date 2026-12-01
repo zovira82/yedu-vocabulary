@@ -4,7 +4,7 @@ import {parseText,normalizeWords,schedule,recognize} from '../public/core.js';
 import {organize,grade} from '../worker/index.js';
 import {organizeDirect,gradeTranslation} from '../public/ai.js';
 import {loadApiSettings,saveApiSettings} from '../public/settings.js';
-import {advanceQueue,doubaoPrompt,noteSections,examTitle,hasCheckpoint,spellingHint,spellingSlots,spellingMatches,splitImport,startQueue,BASIC_WORDS,lookupForms} from '../public/study-data.js';
+import {advanceQueue,doubaoPrompt,noteSections,examTitle,hasCheckpoint,spellingHint,spellingSlots,spellingMatches,splitImport,startQueue,studyWords,BASIC_WORDS,lookupForms} from '../public/study-data.js';
 import {mergeLearning,syncLearning,saveLearningData} from '../public/sync.js';
 assert.equal(parseText('| 单词 | 释义 | 例句 |\n| --- | --- | --- |\n| persist | 坚持 | It persists. |\n| PERSIST | 持续 | |').length,1);
 assert.equal(parseText('1. **scenario**：n. 情景')[0].word,'scenario');
@@ -208,3 +208,27 @@ assert.equal(damagedStore.get('learning'),'broken-again');
 assert.throws(()=>saveLearningData(learningStorage,'learning',{decks:[null],history:[]}),/格式/);
 assert.equal(damagedStore.get('learning'),'broken-again');
 console.log('Damaged-data preservation and failed-write protection passed');
+
+const studyPool=[
+ {id:'due',deckId:'a',word:'old',reviews:2,due:50},
+ {id:'fresh',deckId:'a',word:'new',reviews:0,due:0},
+ {id:'progress',deckId:'a',word:'progress',reviews:0,sessionSuccess:1,encounters:1,due:0},
+ {id:'later',deckId:'a',word:'later',reviews:1,due:200,starred:true},
+ {id:'paused',deckId:'a',word:'easy',reviews:0,suspended:true},
+ {id:'sentence',deckId:'a',word:'This is a sentence.',kind:'sentence'},
+ {id:'other',deckId:'b',word:'elsewhere',reviews:0}
+];
+const ids=words=>words.map(word=>word.id);
+assert.deepEqual(ids(studyWords(studyPool,'new','a')),['fresh','progress']);
+assert.deepEqual(ids(studyWords(studyPool,'book','a')),['fresh','progress']);
+assert.deepEqual(ids(studyWords(studyPool,'due',null,null,100)),['due']);
+assert.deepEqual(ids(studyWords(studyPool,'manual','a')),['due','later']);
+assert.deepEqual(ids(studyWords(studyPool,'favorites')),['later']);
+assert.deepEqual(ids(studyWords(studyPool,'from','a','progress')),['progress','later']);
+assert.deepEqual(studyWords(studyPool,'from','a','paused'),[]);
+assert.deepEqual(studyWords(studyPool,'from','a','other'),[]);
+assert.deepEqual(studyWords(studyPool,'from','a','missing'),[]);
+assert.equal(startQueue(studyWords(studyPool,'new','a'))[1].sessionSuccess,1);
+assert.equal(startQueue(studyWords(studyPool,'manual','a'),true)[0].sessionSuccess,0);
+assert.equal(studyPool[0].reviews,2);
+console.log('New-word and review separation, starting position, filtering and progress preservation passed');
