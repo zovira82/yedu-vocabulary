@@ -31,8 +31,10 @@ function mergeWord(remote, local) {
   const progress = newest(remote, local, 'progressAt');
   const favorite = newest(remote, local, 'favoriteAt');
   const suspension = newest(remote, local, 'suspensionAt');
+  const deletion = newest(remote, local, 'deletionAt');
   const merged = {...progress, starred:!!favorite.starred, favoriteAt:favorite.favoriteAt,
-    suspended:!!suspension.suspended, suspensionAt:suspension.suspensionAt, contentAt:content.contentAt};
+    suspended:!!suspension.suspended, suspensionAt:suspension.suspensionAt, contentAt:content.contentAt,
+    deleted:!!deletion.deleted,deletionAt:deletion.deletionAt};
   for (const key of CONTENT_FIELDS) merged[key] = content[key];
   return merged;
 }
@@ -45,6 +47,7 @@ export function mergeLearning(remote, local) {
   }
   const decks = mergeById(remote.decks, local.decks, (a,b) => ({
     ...newest(a,b),
+    deleted:!!newest(a,b,'deletionAt').deleted,deletionAt:newest(a,b,'deletionAt').deletionAt,
     words:mergeById(a.words,b.words,mergeWord),
     note:newest(a,b,'noteAt').note || '',
     noteAt:newest(a,b,'noteAt').noteAt,

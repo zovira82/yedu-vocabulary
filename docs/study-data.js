@@ -1,3 +1,4 @@
+import {knowledgePrompt} from './knowledge.js?v=20261201-knowledge1';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -36,33 +37,11 @@ export function topicOf(deck) {
 }
 
 export function doubaoPrompt(exam, mode = 'words') {
+  if(mode==='notes'||mode==='analysis')return knowledgePrompt(exam.topic,mode==='analysis'?'analysis':'note',exam.origin||'provided');
   const translation = exam.topic === 'translation';
-  const context = mode==='notes' ? `请整理我提供的${TOPICS[exam.topic]}课堂笔记，按知识点归档，不按真题年份、月份或套卷分类。以我给的课程材料为依据。` : exam.topic==='other'
+  const context = exam.topic==='other'
     ? '请整理我从文章、课程或其他地方收集的词汇，供我导入自己的词本。严格依据我给的材料，不关联或编造考试年份和真题来源。保留我标注的所有词和短语，不只挑少量重点。'
     : `请整理我提供的六级${TOPICS[exam.topic]}材料，归档到「${examTitle(exam)}」。以我提供的题目、译文和课堂内容为依据，不根据年份编造真题。`;
-  if (mode === 'notes') {
-    const topicRules = translation
-      ? `这是翻译课的方法笔记，不是逐句默写词表，也不是全文翻译报告。按老师实际讲到的知识点整理，不强行套用固定的几大章。
-每个独立方法用 ## 技巧名称，例如“中文无主句如何确定英文主语”。每条按以下顺序写：
-### 什么时候用
-一句话说清适用的中文特征和判断依据。
-### 怎么做
-用 2–4 个可操作步骤讲清楚，说明为什么这样处理，不写空泛的“注意语法”“灵活翻译”。
-### 对照例子
-给中文原句、英文参考译文，指出该技巧具体用在哪个词或结构上。只保留材料或老师给出的原句与原例，不得自拟例句；没有原例就注明“材料未提供原例”，不要补造。
-### 常见错误
-错误写法 → 正确写法 → 原因。只列真正相关的错误。
-涉及句型时给英文结构、中文用途及短的中英对照例句。词汇区别用具体搭配解释，不堆近义词清单。
-老师的例子、限制条件、易错提醒要完整保留。合并重复讲解，不要把课程缩成几个笼统标签。不要重新逐句翻译整篇原文，不输出默写题。`
-      : `每个技巧使用 ## 标题，按「适用情况、操作步骤、例题、参考答案、解析」组织。${exam.topic === 'listening' ? '听力例题要有短的听力原文、题干、选项，解析明确证据句、同义替换及干扰项。' : exam.topic === 'reading' ? '阅读例题给出必要的短文片段、题干和选项，说明定位依据及干扰项。' : exam.topic === 'other' ? '按材料本身的主题整理，解释适用场景，保留例子并给出分析，不套用试卷题型。' : '写作技巧给出具体写作情境、可复用句型、中英对照例句和改写练习。'}`;
-    return `${context}
-只输出可直接保存的 Markdown 笔记，不输出 JSON、表格或单词清单。
-${topicRules}
-有原例时完整保留并结合原句分析，不得自拟例句、编造题干或选项。没有原例就留空或注明材料未提供，不为补全结构而编造。新增解释标明「补充」。保留原文时不得擅自截断或改写。用 ### 作为小标题，用「例题：」「参考译文：」「解析：」标识内容，每段只讲一件事。不写鼓励语和开场白。
-
-下面是我的材料（中文原文、已有译文或课堂笔记）：
-`;
-  }
   const wordRules = translation
     ? `用途是看中文默写，最终能写出整篇翻译的每个部分，不是只挑十个左右的重点词。逐句覆盖全部原文，不限制总条数，不按“重要程度”删掉需要写出的表达。
 按原文顺序逐句编号，每句依次生成关键单词（kind="word"）、全部有意义的短语或表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。所有条目放进同一个 words 数组。
@@ -73,7 +52,7 @@ meaning 只写与当前语境对应的一条中文含义，必要时加中文语
 alternatives 只收录在该中文题面下可以直接替代的完整英文答案。仅意思相近、词性不同或介词搭配不同的表达放在 synonyms 或 distinctions，不能当成正确答案。
 kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达块的中文。整句允许多种译法，列出适用于本题的 alternatives。
 材料只有中文时先拟定忠实自然的建议译文，再拆词与短语，不声称是官方译文。输出前逐句检查，每个实义片段都有对应词组，每句都有整句条目。不要只给十项左右；篇幅不足时让我按段分批，不可悄悄遗漏后文。`
-    : `提取材料中的重点单词和固定搭配。word 只放一个英文单词或短语，meaning 优先写本篇含义。${exam.topic === 'listening' ? '优先保留听力中的同义替换、口语表达和信号词。' : ''}不生成技巧笔记，不把完整长句当作单词。`;
+    : `提取材料中的重点单词和固定搭配。检查原文、题干、全部选项和答案解析，题干或选项中的关键词、同义替换和干扰项表达不能漏掉；source 标明原文段落或题号及选项字母，未知留空。word 只放一个英文单词或短语，meaning 优先写本篇含义。${exam.topic === 'listening' ? '优先保留听力中的同义替换、口语表达和信号词。' : ''}单词字段只保存词汇内容，不把笔记或完整长句当作单词。`;
   const template = {words:[{word:'take into account',meaning:'把……考虑在内',phonetic:'',example:'',translation:'',roots:'',mnemonic:'联想助记：把一个因素放进心里的账本，做决定时算上它。',forms:'',collocations:'take the cost into account：把成本考虑在内',synonyms:'consider：考虑，后面直接接宾语',antonyms:'ignore：忽视',distinctions:'account for：解释原因或占比，不能替换本短语。',alternatives:['take account of']}]};
   if (translation) {
     Object.assign(template.words[0], {kind:'phrase',source:'我们必须把成本考虑在内。',sourceIndex:1});
@@ -82,7 +61,9 @@ kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达�
   }
   return `${context}
 ${wordRules}
-输出要求：只输出一个合法 JSON 对象，顶层只有 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
+${exam.topic==='reading'?`阅读还须输出 analyses 数组和 notes 数组，与 words 并列，分别用于长难句入口和笔记入口。${knowledgePrompt('reading','analysis','derived').split('只输出合法 JSON')[0]}
+analyses 每条包含 title（句法考点）、topic（reading）、origin（derived）、source、tags、markdown。notes 同样结构，按一个知识点一条归纳，必须区分原笔记 provided 与你归纳的 derived；没有学生作答时不得编造错因。不要把这些内容混进单词字段。`:''}
+输出要求：只输出一个合法 JSON 对象，顶层包含 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。不得自拟例句，不为了缩短句子而改写或截断；没有英文原句时这两个字段留空。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
@@ -115,13 +96,13 @@ export function splitImport(raw) {
   if (!clean.startsWith('{')) return {wordText: raw, noteText: ''};
   let parsed;
   try { parsed = JSON.parse(clean); } catch { return {wordText: raw, noteText: ''}; }
-  if (!Array.isArray(parsed?.words) && !Array.isArray(parsed?.notes)) return {wordText: raw, noteText: ''};
+  if (!Array.isArray(parsed?.words) && !Array.isArray(parsed?.notes) && !Array.isArray(parsed?.analyses)) return {wordText: raw, noteText: ''};
   const notes = Array.isArray(parsed.notes) ? parsed.notes : [];
   const noteText = notes.filter(note => note && typeof note === 'object').map(note => {
-    return [`## ${String(note.title || '笔记')}`, note.technique, note.example && `**例题 / 例句** ${note.example}`, note.analysis && `**解析** ${note.analysis}`]
+    return [`## ${String(note.title || '笔记')}`, note.markdown||note.technique, note.example && `**例题 / 例句** ${note.example}`, note.analysis && `**解析** ${note.analysis}`]
       .filter(Boolean).join('\n\n');
   }).join('\n\n');
-  return {wordText: JSON.stringify(parsed.words ?? []), noteText};
+  return {wordText: JSON.stringify(parsed.words ?? []), noteText,documents:parsed.notes||[],analyses:parsed.analyses||[]};
 }
 
 export function spellTokens(text) {
@@ -159,7 +140,7 @@ export function lookupForms(value) {
 }
 
 export function studyWords(words, mode = 'new', deckId, startId, now = Date.now()) {
-  let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&(!deckId||word.deckId===deckId));
+  let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&!word.deleted&&(!deckId||word.deckId===deckId));
   if(mode==='from'){
     const index=pool.findIndex(word=>word.id===startId);
     return index<0?[]:pool.slice(index);
