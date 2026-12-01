@@ -1,9 +1,9 @@
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade} from './practice.js?v=20261201-practice';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-practice';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js?v=20261201-practice';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade} from './practice.js?v=20261201-practice2';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-practice2';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js?v=20261201-practice2';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation} from './ai.js?v=20261201-practice';
-import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-practice';
+import {organizeDirect,gradeTranslation} from './ai.js?v=20261201-practice2';
+import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-practice2';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;

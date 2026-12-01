@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js';
+import {WORD_DETAILS} from './study-data.js?v=20261201-practice2';
 
 export function normalizeWords(rows){
  if(!Array.isArray(rows)||rows.length>500)throw Error('每次请导入 1–500 个单词。');
