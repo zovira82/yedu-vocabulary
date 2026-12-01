@@ -58,6 +58,22 @@ export function mergeLearning(remote, local) {
   return {decks, history:[...history.values()]};
 }
 
+export function saveLearningData(storage,key,next) {
+  mergeLearning(next,{decks:[],history:[]});
+  const previous=storage.getItem(key);
+  if(previous){
+    let invalid=false;
+    try{mergeLearning(JSON.parse(previous),{decks:[],history:[]});}catch{invalid=true;}
+    if(invalid){
+      const recovery=storage.getItem(key+'-recovery');
+      if(recovery&&recovery!==previous)storage.setItem(key+'-recovery-'+Date.now(),recovery);
+      // If preserving the original fails, leave the primary data untouched.
+      storage.setItem(key+'-recovery',previous);
+    }
+  }
+  storage.setItem(key,JSON.stringify(next));
+}
+
 function encode(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = '';

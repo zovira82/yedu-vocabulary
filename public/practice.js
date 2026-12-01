@@ -1,4 +1,4 @@
-import {spellTokens,spellingMatches,hasOriginalExample} from './study-data.js?v=20261201-practice2';
+import {spellTokens,spellingMatches,hasOriginalExample} from './study-data.js?v=20261201-selfcheck1';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope) {
@@ -19,6 +19,36 @@ export function practiceWords(words, scope) {
 
 export function newPractice(queue) {
  return {queue:queue.map(word=>({word,input:'',hints:0,result:null,retry:false})),index:0,total:queue.length};
+}
+
+const contentKey=word=>JSON.stringify([word.word,word.meaning,word.source||'',word.alternatives||[]]);
+
+// Only learning content is saved; interrupted requests are never resumed automatically.
+export function snapshotPractice(state) {
+ return {version:1,index:state.index,queue:state.queue.map(item=>({id:item.word.id,content:contentKey(item.word),input:item.input,hints:item.hints,result:item.result,retry:item.retry,noteId:item.noteId}))};
+}
+
+export function restorePractice(saved,words) {
+ if(!saved||saved.version!==1||!Array.isArray(saved.queue)||!Number.isInteger(saved.index)||saved.index<0||saved.index>saved.queue.length)return newPractice(words);
+ const available=new Map(words.map(word=>[word.id,word])),seen=new Set(),changedIds=new Set(),queue=[];
+ let index=0;
+ for(const [position,item] of saved.queue.entries()){
+  if(!item||typeof item.input!=='string'||item.input.length>2000)continue;
+  const word=available.get(item.id);if(!word)continue;
+  const unchanged=item.content===contentKey(word);
+  if(!unchanged)changedIds.add(word.id);
+  if(!unchanged&&seen.has(word.id))continue;
+  const result=item.result;
+  const validResult=result&&typeof result.passed==='boolean'&&typeof result.summary==='string'&&typeof result.corrected==='string'&&Array.isArray(result.errors)&&result.errors.every(error=>error&&['original','correction','reason'].every(key=>typeof error[key]==='string'));
+  queue.push({word,input:item.input,hints:unchanged&&Number.isInteger(item.hints)?Math.max(0,item.hints):0,result:unchanged&&validResult?result:null,retry:unchanged&&!!item.retry,noteId:unchanged&&typeof item.noteId==='string'?item.noteId:null});
+  seen.add(word.id);
+  if(position<saved.index)index++;
+ }
+ for(const word of words)if(!seen.has(word.id))queue.push({word,input:'',hints:0,result:null,retry:false});
+ // A changed answer invalidates its old grade, and must remain reachable on resume.
+ const changed=queue.findIndex(item=>!item.result&&changedIds.has(item.word.id));
+ if(changed>=0)index=Math.min(index,changed);
+ return {queue,index:Math.min(index,queue.length),total:words.length};
 }
 
 export function recordPractice(state, item, result) {

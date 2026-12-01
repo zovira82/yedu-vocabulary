@@ -1,9 +1,9 @@
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade} from './practice.js?v=20261201-practice2';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-practice2';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning} from './sync.js?v=20261201-practice2';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261201-selfcheck1';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261201-selfcheck1';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261201-selfcheck1';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation} from './ai.js?v=20261201-practice2';
-import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-practice2';
+import {organizeDirect,gradeTranslation} from './ai.js?v=20261201-selfcheck1';
+import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261201-selfcheck1';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
@@ -20,7 +20,7 @@ function rememberRoute(route) {
  const previous=history.state;
  if(JSON.stringify(previous?.route)===JSON.stringify(route))return;
  history.replaceState({...previous,scroll:window.scrollY},'');
- const replacing=!!previous?.overlay || (previous?.route?.page===route.page && (route.page==='library'||route.page==='deck'&&previous.route.id===route.id));
+ const replacing=!!previous?.overlay || (previous?.route?.page===route.page && (route.page==='library'||['deck','dictation'].includes(route.page)&&previous.route.id===route.id));
  const hash='#'+new URLSearchParams(route).toString();
  history[replacing?'replaceState':'pushState']({yedu:true,route,depth:replacing?previous.depth:(previous?.depth||0)+1},'',hash);
  window.scrollTo(0,0);
@@ -44,8 +44,8 @@ function restoreRoute(route) {
    if(session){view='review';nav();return renderReview();}
    return startStudy(route.id,route.mode);
   case 'dictation':
-   if(dictation?.deckId===route.id)return renderDictation();
-   return startDictation(route.id);
+   if(dictation?.deckId===route.id&&(!route.scope||dictation.scope===route.scope))return renderDictation();
+   return startDictation(route.id,route.scope);
   default:return home();
  }
 }
@@ -66,9 +66,9 @@ window.addEventListener('popstate',event=>{
  restoringRoute=false;
 });
 try{const saved=loadApiSettings(localStorage);apiKey=saved.key;model=saved.model;}catch{toast('API 设置读取失败，请重新保存设置。');}
-try{const saved=localStorage.getItem(KEY);if(saved){const d=JSON.parse(saved);if(!Array.isArray(d.decks)||!Array.isArray(d.history))throw Error();data=d;}}catch{toast('学习数据读取失败。原数据未覆盖，请先导出备份。');}
+try{const saved=localStorage.getItem(KEY);if(saved){data=mergeLearning(JSON.parse(saved),{decks:[],history:[]});}}catch{toast('学习数据读取失败。原数据未覆盖，请先导出备份。');}
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),4000);}
-function persist(next,sync=true){try{localStorage.setItem(KEY,JSON.stringify(next));data=next;if(sync)scheduleSync();return true;}catch{toast('浏览器保存失败，请先导出备份或释放存储空间。');return false;}}
+function persist(next,sync=true){try{saveLearningData(localStorage,KEY,next);data=next;if(sync)scheduleSync();return true;}catch{toast('浏览器保存失败，请先导出备份或释放存储空间。');return false;}}
 function allWords(includeSentences=false){return data.decks.flatMap(d=>d.words.filter(w=>includeSentences||w.kind!=='sentence').map(w=>({...w,deckId:d.id,deckTitle:d.title})));}
 function today(){return new Date().toLocaleDateString('sv-SE');}
 function dueWords(){return allWords().filter(w=>!w.suspended&&(!w.due||w.due<=Date.now()));}
@@ -92,6 +92,7 @@ function home() {
  view = 'home'; nav();
  const due = dueWords();
  const learned = new Set(data.history.filter(event => event.date === today() && event.completed).map(event => event.wordId)).size;
+ const recent=recentPractice();
  $('#main').innerHTML = `<div class="sectionhead home-heading"><div><h1>六级学习</h1><span class="home-date">${new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric'})}</span></div>${importMenu()}</div>
  <section class="studyhero" aria-label="今日任务"><div class="stats">
  <div class="stat"><strong>${due.filter(w=>!w.reviews).length}</strong><span>待学新词</span></div>
@@ -99,6 +100,7 @@ function home() {
  <div class="stat"><strong>${learned}</strong><span>今日完成</span></div></div>
  <div class="quick-actions"><button class="primary" id="startToday" ${due.length?'':'disabled'}>开始学习</button>
  <button class="text" id="quickReview">随时复习 ›</button></div></section>
+ ${recent?`<button class="resume-practice" id="resumePractice"><span><strong>继续默写</strong><small>${esc(recent.title)} · ${recent.scope==='sentence'?'整句':'词语'} ${Math.min(recent.index+1,recent.queue.length)} / ${recent.queue.length}</small></span><span aria-hidden="true">›</span></button>`:''}
  <h2>按题型学习</h2>
  <div class="topic-grid">${Object.entries(TOPICS).filter(([key])=>key!=='other').map(([key,label])=>`<button class="topic-card" data-topic="${key}"><strong>${label}</strong><span>${data.decks.filter(deck=>!isNotebook(deck)&&topicOf(deck)===key).length} 份资料</span></button>`).join('')}</div>
  <button class="other-entry" data-topic="other"><span><strong>其他词汇</strong><small>文章、课程和日常积累</small></span><span class="row-chevron" aria-hidden="true">›</span></button>
@@ -107,6 +109,7 @@ function home() {
  $('#startToday').onclick=()=>startStudy();
  $('#quickReview').onclick=()=>library(activeTopic,true);
  $('#allMaterials').onclick=()=>library(activeTopic);
+ if($('#resumePractice'))$('#resumePractice').onclick=()=>startDictation(recent.deckId,recent.scope);
  if ($('#demo')) $('#demo').onclick=demo;
  document.querySelectorAll('[data-topic]').forEach(button=>button.onclick=()=>library(button.dataset.topic));
  bindDecks();
@@ -337,9 +340,10 @@ function favorites() {
  rememberRoute({page:'favorites'});
  view='favorites'; nav();
  const words=allWords().filter(word=>word.starred);
- $('#main').innerHTML=`<button class="text back" id="pageBack">‹ 返回</button><div class="sectionhead"><h1>收藏词</h1><button class="primary" id="studyFavorites" ${words.some(word=>!word.suspended)?'':'disabled'}>复习收藏词</button></div>
+ $('#main').innerHTML=`<button class="text back" id="pageBack">‹ 返回</button><div class="sectionhead"><h1>收藏词</h1><div class="material-actions"><button class="primary" id="studyFavorites" ${words.some(word=>!word.suspended)?'':'disabled'}>背词</button><button class="secondary" id="writeFavorites" ${words.some(word=>!word.suspended&&word.meaning)?'':'disabled'}>默写</button></div></div>
  ${words.length?`<div class="favorite-list">${words.map(word=>`<article class="note-section"><div><strong><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></strong><p>${esc(word.deckTitle)}${word.suspended?' · 已暂停':''}</p><details><summary>查看释义</summary><p>${esc(word.meaning)}</p></details></div><button class="text" data-unstar="${esc(word.id)}" data-origin="${esc(word.deckId)}">取消收藏</button></article>`).join('')}</div>`:'<p class="muted">背词时点 ☆，收藏的单词会集中显示在这里。</p>'}`;
  $('#studyFavorites').onclick=()=>startStudy(null,'favorites');
+ $('#writeFavorites').onclick=()=>startDictation('@favorites','words');
  $('#pageBack').onclick=()=>goBack();
  document.querySelectorAll('[data-unstar]').forEach(button=>button.onclick=()=>{
   const next=structuredClone(data);
@@ -745,12 +749,43 @@ window.visualViewport?.addEventListener('resize',syncPracticeViewport);
 window.visualViewport?.addEventListener('scroll',syncPracticeViewport);
 window.addEventListener('resize',syncPracticeViewport);
 
-function startDictation(deckId,scope){
- const deck=data.decks.find(item=>item.id===deckId);if(!deck)return library();
+const practiceCache=new Map();let practiceSaveTimer,practiceSaveFailed=false,lastPractice=null;
+const practiceStorageKey=(deckId,scope)=>'yedu-practice-v1:'+JSON.stringify([deckId,scope]);
+function practiceDeck(deckId){return deckId==='@favorites'?{id:deckId,title:'收藏词',words:allWords().filter(word=>word.starred)}:data.decks.find(item=>item.id===deckId);}
+function savePractice(state,immediate=true){
+ const key=practiceStorageKey(state.deckId,state.scope);
+ practiceCache.set(key,state);lastPractice={deckId:state.deckId,scope:state.scope};
+ clearTimeout(practiceSaveTimer);
+ const save=()=>{try{
+  localStorage.setItem(key,JSON.stringify(snapshotPractice(state)));
+  localStorage.setItem('yedu-practice-recent',JSON.stringify(lastPractice));practiceSaveFailed=false;
+ }catch{if(!practiceSaveFailed)toast('默写草稿保存失败，请先保留答案，检查浏览器存储空间。');practiceSaveFailed=true;}};
+ if(immediate)save();else practiceSaveTimer=setTimeout(save,300);
+}
+function readPractice(deckId,scope){
+ const deck=practiceDeck(deckId);if(!deck)return null;
+ const words=practiceWords(deck.words,scope),key=practiceStorageKey(deckId,scope),cached=practiceCache.get(key);
+ if(cached?.queue.some(item=>item.pending))return cached;
+ let saved=null;
+ try{saved=cached?snapshotPractice(cached):JSON.parse(localStorage.getItem(key)||'null');}catch{}
+ return {...restorePractice(saved,words),deckId,scope,title:deck.title};
+}
+function recentPractice(){
+ try{const recent=lastPractice||JSON.parse(localStorage.getItem('yedu-practice-recent')||'null');
+  if(!recent||!['sentence','words'].includes(recent.scope))return null;
+  const state=readPractice(recent.deckId,recent.scope);
+  return state&&state.index<state.queue.length?state:null;
+ }catch{return null;}
+}
+window.addEventListener('pagehide',()=>{if(dictation)savePractice(dictation);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dictation)savePractice(dictation);});
+function startDictation(deckId,scope,fresh=false){
+ const deck=practiceDeck(deckId);if(!deck)return library();
+ if(dictation)savePractice(dictation);
  scope=scope|| (practiceWords(deck.words,'sentence').length?'sentence':'words');
  const queue=practiceWords(deck.words,scope);
- rememberRoute({page:'dictation',id:deckId});
- dictation={...newPractice(queue),deckId,scope};renderDictation();
+ rememberRoute({page:'dictation',id:deckId,scope});
+ dictation=fresh?{...newPractice(queue),deckId,scope}:readPractice(deckId,scope);renderDictation();
 }
 function addSentence(deckId){
  const dialog=document.createElement('dialog');
@@ -766,8 +801,10 @@ function addSentence(deckId){
 }
 async function requestGrade(word,input){
  if(location.hostname.endsWith('.github.io'))return gradeTranslation({word,input,key:apiKey,model});
- const response=await fetch('/api/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word,input,key:apiKey,model}),signal:AbortSignal.timeout(65000)});
- const result=await response.json();if(!response.ok)throw Error(result.error||'批改失败，请重试。');return result;
+ try{
+  const response=await fetch('/api/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word,input,key:apiKey,model}),signal:AbortSignal.timeout(65000)});
+  const result=await response.json();if(!response.ok)throw Error(result.error||'批改失败，请重试。');return result;
+ }catch(error){throw Error(error.name==='TimeoutError'?'批改超时，答案已保留，可以重新提交或先做下一项。':error instanceof TypeError?'网络连接失败，答案已保留，请检查网络后重试。':error instanceof SyntaxError?'批改服务返回异常，答案已保留，请稍后重试。':error.message);}
 }
 function saveMistake(deckId,word,input,result){
  if(!result.ai||result.passed)return null;
@@ -781,22 +818,24 @@ function saveMistake(deckId,word,input,result){
 }
 function renderDictation(){
  view='dictation';nav();
- const state=dictation,main=$('#main'),deck=data.decks.find(deck=>deck.id===state.deckId),item=state.queue[state.index];
- const header=`<div class="practice-top"><button class="text" id="leaveDictation">‹ 返回</button><strong>翻译默写</strong><span>${state.total?practiceSummary(state).mastered+' / '+state.total+' 已通过':''}</span></div>`;
- const modes=`<div class="practice-mode"><label>练习内容<select id="practiceScope"><option value="sentence" ${state.scope==='sentence'?'selected':''}>整句翻译</option><option value="words" ${state.scope==='words'?'selected':''}>单词与短语</option></select></label><span>${item?(item.retry?'错题再练':(state.index+1)+' / '+state.queue.length):''}</span></div>`;
+ const state=dictation,main=$('#main'),deck=practiceDeck(state.deckId),item=state.queue[state.index];
+ if(!deck)return library();savePractice(state);
+ const header=`<div class="practice-top"><button class="text" id="leaveDictation">‹ 返回</button><strong>${state.deckId==='@favorites'?'收藏词默写':'翻译默写'}</strong><span>${state.total?practiceSummary(state).mastered+' / '+state.total+' 已通过':''}</span></div>`;
+ const modes=`<div class="practice-mode"><label>练习内容<select aria-label="练习内容" id="practiceScope" ${state.deckId==='@favorites'?'hidden':''}><option value="sentence" ${state.scope==='sentence'?'selected':''}>整句翻译</option><option value="words" ${state.scope==='words'?'selected':''}>单词与短语</option></select>${state.deckId==='@favorites'?'单词与短语':''}</label><span>${item?(item.retry?'错题再练':(state.index+1)+' / '+state.queue.length):''}</span></div>`;
  const bindHeader=()=>{
-  $('#leaveDictation').onclick=()=>goBack(()=>deckView(state.deckId));
+  $('#leaveDictation').onclick=()=>goBack(()=>state.deckId==='@favorites'?favorites():deckView(state.deckId));
   if($('#practiceScope'))$('#practiceScope').onchange=event=>startDictation(state.deckId,event.target.value);
  };
  if(!state.queue.length){
-  main.innerHTML=`<section class="practice-shell">${header}${modes}<div class="practice-empty"><h1>${state.scope==='sentence'?'这份资料还没有整句':'这份资料还没有词语'}</h1><p>整句默写需要中文原句和对应英文译文。</p><button class="primary" id="addSentence">添加整句</button><button class="text" id="importPractice">用豆包整理整篇后导入</button></div></section>`;
-  bindHeader();$('#addSentence').onclick=()=>addSentence(state.deckId);$('#importPractice').onclick=()=>openImport(deck.exam,deck.id);return;
+  main.innerHTML=`<section class="practice-shell">${header}${modes}<div class="practice-empty"><h1>暂无可默写的${state.scope==='sentence'?'整句':'词语'}</h1><p>${state.scope==='sentence'?'添加中文原句与对应英文译文后开始。':'已标为太简单的词不会出题；可在词表编辑中恢复。'}</p>${state.deckId==='@favorites'?'':`${state.scope==='sentence'?'<button class="primary" id="addSentence">添加整句</button>':''}<button class="text" id="importPractice">导入${state.scope==='sentence'?'整句':'词语'}</button>`}</div></section>`;
+  bindHeader();if($('#addSentence'))$('#addSentence').onclick=()=>addSentence(state.deckId);if($('#importPractice'))$('#importPractice').onclick=()=>openImport(deck.exam,deck.id);return;
  }
  if(!item){
   const summary=practiceSummary(state);
-  main.innerHTML=`<section class="practice-shell">${header}<div class="practice-empty"><h1>本轮结束</h1><p>独立通过 ${summary.mastered} / ${state.total} 项${summary.remaining.length?'，还有 '+summary.remaining.length+' 项未通过。':'。'}</p>${summary.remaining.length?'<button class="primary" id="retryDictation">继续未通过的项目</button>':''}<button class="text" id="showMistakeNotes">查看错题复盘</button></div><div class="practice-footer"><button class="secondary" id="previousDictation">上一项</button><span></span><button class="secondary" id="finishDictation">返回资料</button></div></section>`;
-  bindHeader();if($('#retryDictation'))$('#retryDictation').onclick=()=>{dictation={...newPractice(summary.remaining),deckId:state.deckId,scope:state.scope};renderDictation();};
-  $('#previousDictation').onclick=()=>{state.index--;renderDictation();};$('#finishDictation').onclick=()=>goBack(()=>deckView(state.deckId));$('#showMistakeNotes').onclick=()=>notebook('translation','mistake');return;
+  main.innerHTML=`<section class="practice-shell">${header}<div class="practice-empty"><h1>本轮结束</h1><p>独立通过 ${summary.mastered} / ${state.total} 项${summary.remaining.length?'，还有 '+summary.remaining.length+' 项未通过。':'。'}</p>${summary.remaining.length?'<button class="primary" id="retryDictation">继续未通过的项目</button>':''}<button class="text" id="restartDictation">重新练习全部</button><button class="text" id="showMistakeNotes">查看错题复盘</button></div><div class="practice-footer"><button class="secondary" id="previousDictation">上一项</button><span></span><button class="secondary" id="finishDictation">返回资料</button></div></section>`;
+  bindHeader();if($('#retryDictation'))$('#retryDictation').onclick=()=>{const graded=state.queue.filter(item=>item.result);dictation={...state,queue:[...graded,...newPractice(summary.remaining).queue],index:graded.length};renderDictation();};
+  $('#restartDictation').onclick=()=>startDictation(state.deckId,state.scope,true);
+  $('#previousDictation').onclick=()=>{state.index--;renderDictation();};$('#finishDictation').onclick=()=>goBack(()=>state.deckId==='@favorites'?favorites():deckView(state.deckId));$('#showMistakeNotes').onclick=()=>notebook('translation','mistake');return;
  }
  const word=item.word,sentence=word.kind==='sentence';
  main.innerHTML=`<section class="practice-shell">${header}${modes}
@@ -805,9 +844,9 @@ function renderDictation(){
  <textarea id="dictationInput" aria-label="英文答案" maxlength="2000" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${sentence?'写出完整译文':'填写单词或短语'}"></textarea>
  <div class="practice-support"><button class="text" id="dictationHint">${item.hints?'继续提示':'提示'}</button><span class="spell-slots" id="spellSlots" aria-label="拼写提示"></span><button class="text" id="dictationShow">看答案</button></div>
  <div id="practiceError" class="practice-error" role="status"></div></div><div id="dictationResult" aria-live="polite"></div></div>
- <div class="practice-footer"><button class="secondary" id="previousDictation" ${state.index===0?'disabled':''}>上一项</button><button class="primary" id="checkDictation">提交</button><button class="secondary" id="nextDictation">下一项</button></div><p class="practice-shortcut">回车提交 · 空白点下一项可跳过 · Shift+回车换行</p></section>`;
+ <div class="practice-footer"><button class="secondary" id="previousDictation" ${state.index===0?'disabled':''}>上一项</button><button class="primary" id="checkDictation">提交</button><button class="secondary" id="nextDictation">下一项</button></div><p class="practice-shortcut">回车提交 · 下一项可跳过 · 草稿自动保存在本机</p></section>`;
  bindHeader();
- const input=$('#dictationInput');input.value=item.input;input.oninput=()=>{item.input=input.value;item.error='';};
+ const input=$('#dictationInput');input.value=item.input;input.oninput=()=>{item.input=input.value;item.error='';$('#practiceError').textContent='';savePractice(state,false);};
  const current=()=>dictation===state&&view==='dictation'&&state.queue[state.index]===item;
  const drawSlots=()=>{
   const slots=spellingSlots(word.word,item.hints);
@@ -835,19 +874,19 @@ function renderDictation(){
   let result=localGrade(word,item.input);
   if(show){item.hints=Math.max(1,item.hints);result={...result,passed:false,summary:'先对照答案，稍后再默写一次。'};}
   if(!show&&!result.passed&&sentence&&!apiKey){showError('这句与参考表达不同，需要设置 DeepSeek 后判断是否正确。');return;}
-  if(!show&&!result.passed&&apiKey){
+  if(!show&&!result.passed&&sentence&&apiKey){
    item.pending=true;$('#checkDictation').textContent='批改中…';$('#checkDictation').disabled=true;$('#previousDictation').disabled=true;$('#nextDictation').disabled=true;$('#dictationShow').disabled=true;$('#dictationHint').disabled=true;input.readOnly=true;$('#practiceScope').disabled=true;$('#practiceError').textContent='';
    try{result=await requestGrade(word,item.input);}catch(error){item.pending=false;if(current()){renderDictation();showError(error.message);}return;}
    item.pending=false;
   }
-  recordPractice(state,item,result);item.noteId=saveMistake(state.deckId,word,item.input,result);
+  recordPractice(state,item,result);item.noteId=saveMistake(state.deckId,word,item.input,result);savePractice(state);
   if(current())renderDictation();
  }
  $('#checkDictation').onclick=()=>check();
- $('#nextDictation').onclick=()=>{if(!item.result&&input.value.trim()){check();return;}move(1);};
+ $('#nextDictation').onclick=()=>move(1);
  $('#previousDictation').onclick=()=>move(-1);
  input.onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();check();}};
- $('#dictationHint').onclick=()=>{item.hints++;drawSlots();$('#dictationHint').textContent='继续提示';};$('#dictationShow').onclick=()=>check(true);
+ $('#dictationHint').onclick=()=>{item.hints++;drawSlots();$('#dictationHint').textContent='继续提示';savePractice(state);};$('#dictationShow').onclick=()=>check(true);
  if(item.result)renderResult();else if(item.error)showError(item.error);
  if(item.pending){input.readOnly=true;for(const id of ['checkDictation','previousDictation','nextDictation','dictationHint','dictationShow','practiceScope'])$('#'+id).disabled=true;$('#checkDictation').textContent='批改中…';}
 }
@@ -862,11 +901,11 @@ function speak(text){
 document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
 setInterval(()=>{if($('#studyTime')&&session)$('#studyTime').innerHTML=`${Math.floor((Date.now()-session.start)/60000)}<small> min</small>`;},15000);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{session=null;({home,library,favorites,notebook})[b.dataset.view]();});$('.brand').onclick=e=>{e.preventDefault();session=null;home();};
-document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){syncFields();$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
 $('#settings').onclick=openSettings;
 $('#saveSettings').onclick=()=>{const next={key:$('#apiKey').value.trim(),model:$('#model').value.trim()||'deepseek-flash'};try{saveApiSettings(localStorage,next);apiKey=next.key;model=next.model;$('#apiKey').value='';$('#settingsDialog').close();toast(apiKey?'设置已保存':'API Key 已清除');}catch{$('#settingsStatus').textContent='浏览器保存失败，请检查浏览器存储设置后重试。';}};
 $('#clearApiKey').onclick=()=>{try{saveApiSettings(localStorage,{key:'',model});apiKey='';$('#apiKey').value='';$('#settingsStatus').textContent='API Key 已清除';}catch{$('#settingsStatus').textContent='清除失败，请重试。';}};
-$('#backup').onclick=()=>{const blob=new Blob([JSON.stringify({...data,version:1},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`页词备份-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+$('#backup').onclick=()=>{let content=JSON.stringify({...data,version:1},null,2),damaged=false;try{const raw=localStorage.getItem(KEY);if(raw){try{mergeLearning(JSON.parse(raw),{decks:[],history:[]});}catch{content=raw;damaged=true;}}}catch{toast('无法读取浏览器存储，将导出当前页面中的数据。');}const blob=new Blob([content],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`页词${damaged?'故障原始数据':'备份'}-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 $('#restore').onchange=async event=>{
  try{
   const file=event.target.files[0];
@@ -878,7 +917,7 @@ $('#restore').onchange=async event=>{
  }catch(error){toast(error.message||'恢复失败，请检查文件。');}
  finally{event.target.value='';}
 };
-let syncConfig=null, syncTimer, syncing=false, syncAgain=false;
+let syncConfig=null, syncTimer, syncing=false, syncAgain=false,syncNotice='',syncPhase='off';
 try{syncConfig=syncSettings(localStorage);}catch{}
 function scheduleSync() {
  if(!syncConfig)return;
@@ -886,15 +925,19 @@ function scheduleSync() {
  syncTimer=setTimeout(()=>runSync(),2400);
 }
 
-function syncMessage(message) {
+function syncMessage(message,phase=syncPhase) {
+ syncNotice=message;syncPhase=phase;
  $('#syncStatus').textContent=message;
+ const button=$('#syncShortcut');
+ button.textContent=phase==='busy'?'同步中…':phase==='success'?'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):phase==='error'?'同步失败':syncConfig?'立即同步':'未开启同步';
+ button.dataset.state=phase;button.title=message;button.setAttribute('aria-label',message+(phase==='error'||!syncConfig?' 打开同步设置':' 点击立即同步'));button.disabled=phase==='busy';
 }
 
 async function runSync(candidate=syncConfig, connecting=false) {
  if(!candidate)return;
  if(syncing){if(connecting)syncMessage('同步进行中，请稍后再试。');else syncAgain=true;return;}
  syncing=true;
- syncMessage('正在同步…');
+ syncMessage('正在同步…','busy');
  try{
   const merged=await syncLearning(candidate,()=>data);
   if(!connecting && syncConfig!==candidate)return;
@@ -904,14 +947,14 @@ async function runSync(candidate=syncConfig, connecting=false) {
    if(view==='home'&&!$('dialog[open]'))home();
   }
   if(connecting){storeSyncSettings(localStorage,candidate);syncConfig=candidate;syncFields();}
-  syncMessage('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+  syncMessage('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'success');
   if(connecting)toast('手机与平板同步已开启');
- }catch(error){syncMessage(error.message==='Failed to fetch'?'无法连接 GitHub，稍后会重试。':error.message);}
+ }catch(error){syncMessage(error.message==='Failed to fetch'?'无法连接 GitHub，稍后会重试。':error.message,'error');}
  finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync();}}
 }
 
 function syncFields() {
- $('#syncStatus').textContent=syncConfig?'这台设备已连接同步。':'这台设备尚未连接同步。';
+ $('#syncStatus').textContent=syncNotice||(syncConfig?'这台设备已连接同步。':'这台设备尚未连接同步。');
  $('#syncRepo').value=syncConfig?.repository||'zovira82/yedu-learning-sync';
  $('#syncToken').value='';
  $('#syncToken').placeholder=syncConfig?'已保存，留空会沿用':'仅授权上面这个仓库';
@@ -927,7 +970,7 @@ $('#connectSync').onclick=()=>{
 $('#runSync').onclick=()=>runSync();
 $('#disconnectSync').onclick=()=>{
  if(syncing){syncMessage('请等待当前同步结束。');return;}
- try{storeSyncSettings(localStorage,null);syncConfig=null;clearTimeout(syncTimer);syncFields();syncMessage('已断开，学习数据仍保存在当前设备。');}
+ try{storeSyncSettings(localStorage,null);syncConfig=null;clearTimeout(syncTimer);syncFields();syncMessage('已断开，学习数据仍保存在当前设备。','off');}
  catch{syncMessage('无法更新本地设置，请重试。');}
 };
 window.addEventListener('focus',()=>runSync());
@@ -937,11 +980,14 @@ setInterval(()=>{if(!document.hidden)runSync();},60000);
 
 
 
-window.addEventListener('storage',e=>{if(e.key===KEY){toast('词本已在其他窗口更新，已重新载入');try{data=JSON.parse(e.newValue)||{decks:[],history:[]};session=null;home();}catch{toast('其他窗口的数据无法读取，请刷新检查。');}}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{data=mergeLearning(JSON.parse(e.newValue),data);if(view==='home'&&!$('dialog[open]'))home();toast('已合并其他窗口的数据，当前练习继续保留。');}catch{toast('其他窗口的数据无法读取，当前数据已保留。');}}});
 if(location.hostname.endsWith('.github.io'))$('#keyUsage').textContent='Key 与模型设置保存在当前浏览器，刷新后自动恢复。Key 仅直接发送到 api.deepseek.com，不写入词本、备份或 GitHub。';
 history.replaceState({...history.state,overlay:undefined},'');
 restoringRoute=true;restoreRoute(initialRoute);restoringRoute=false;
+$('#syncShortcut').onclick=()=>{if(!syncConfig||syncPhase==='error'){openSettings();$('.sync-settings').open=true;$('.sync-settings').scrollIntoView({block:'start'});}else runSync();};
+syncMessage(syncConfig?'这台设备已连接同步。':'这台设备尚未连接同步。','off');
 if(syncConfig)runSync();
 
+$('#exportRecovery').onclick=()=>{try{const raw=localStorage.getItem(KEY+'-recovery');if(!raw)return;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([raw],{type:'text/plain;charset=utf-8'}));link.download='页词原始数据故障备份.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}catch{toast('导出失败，请检查浏览器存储设置。');}};
 $('#settingsBackup').onclick=()=>$('#backup').click();
 $('#settingsRestore').onclick=()=>$('#restore').click();
