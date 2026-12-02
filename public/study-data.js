@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261202-reading2';
+import {knowledgePrompt} from './knowledge.js?v=20261202-clean3';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',

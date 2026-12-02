@@ -1,10 +1,10 @@
-import {cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261202-reading2';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261202-reading2';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,exampleIssue,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261202-reading2';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261202-reading2';
+import {cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261202-clean3';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261202-clean3';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261202-clean3';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261202-clean3';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge} from './ai.js?v=20261202-reading2';
-import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261202-reading2';
+import {organizeDirect,gradeTranslation,reviewKnowledge} from './ai.js?v=20261202-clean3';
+import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261202-clean3';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
@@ -304,7 +304,7 @@ async function openLookup(term,wordId,deckId) {
  const render=()=>{
   if(!dialog.open)return;
   body.innerHTML=`${found.word.toLowerCase()!==term.toLowerCase()?`<p class="muted">词形：${esc(found.word)}</p>`:''}<p class="lookup-origin">${found.deckTitle?esc(found.deckTitle):'DeepSeek 释义'}</p><p class="meaning">${lookupHtml(found.meaning)}</p>
-  ${exampleIssue(found)?`<p class="example-warning">${esc(exampleIssue(found))} · 可在编辑中核对原句</p>`:''}${hasOriginalExample(found)?`<div class="examplebox"><p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
+  ${hasOriginalExample(found)?`<div class="examplebox"><p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
   ${detailsHtml(found)}<div class="quick-actions"><button class="primary" data-lookup-star>${found.starred?'已收藏':'加入收藏'}</button>${found.id?'<button class="secondary" data-lookup-edit>编辑词条</button><button class="text danger" data-lookup-delete>删除词条</button>':''}</div>`;
   body.querySelector('[data-lookup-star]').onclick=()=>{
    const next=structuredClone(data);let deck=next.decks.find(item=>item.id===found.deckId);
@@ -756,7 +756,7 @@ function renderReview() {
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>本题释义</strong></div><p class="meaning">${lookupHtml(word.meaning)}</p>
- ${exampleIssue(word)?`<p class="example-warning">${esc(exampleIssue(word))}，暂不作为记忆提示。</p>`:''}${hasOriginalExample(word)?`<div class="examplebox"><span class="examplelabel">${word.exampleSource==='material-translation'?'材料中的参考译文':'导入原句'}</span><p>${highlighted(word.example,word.word)}</p>
+ ${hasOriginalExample(word)?`<div class="examplebox"><span class="examplelabel">${word.exampleSource==='material-translation'?'材料中的参考译文':'导入原句'}</span><p>${highlighted(word.example,word.word)}</p>
  ${word.translation?`<small>${lookupHtml(word.translation)}</small>`:''}<button class="text" id="speakExample" ${englishVoice?'':'hidden'}>朗读例句</button></div>`:''}
  ${detailsHtml(word)}<div class="sourcecaption">${esc(word.deckTitle)}${word.ai?' · 含 AI 补充':''}</div></div>`
  :current.hint?`<div class="hintbox">${hasOriginalExample(word)?highlighted(word.example,word.word):'暂无原句提示'}<button class="text" id="showAll">查看释义</button></div>`
