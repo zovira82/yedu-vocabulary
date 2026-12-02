@@ -26,7 +26,7 @@ function newest(a, b, field = 'updatedAt') {
 
 const CONTENT_FIELDS = ['word','meaning','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai','exampleStatus','exampleSource','exampleBeforeCorrection'];
 
-function mergeWord(remote, local) {
+export function mergeWord(remote, local) {
   const content = newest(remote, local, 'contentAt');
   const progress = newest(remote, local, 'progressAt');
   const favorite = newest(remote, local, 'favoriteAt');
@@ -52,6 +52,11 @@ export function mergeLearning(remote, local) {
     note:newest(a,b,'noteAt').note || '',
     noteAt:newest(a,b,'noteAt').noteAt,
   }));
+  // Carry late offline progress from merged books into their surviving word IDs.
+  for(const source of decks.filter(d=>d.deleted&&d.mergedInto)){
+    const target=decks.find(d=>d.id===source.mergedInto&&!d.deleted);if(!target)continue;
+    for(const word of source.words){const id=source.wordRedirects?.[word.id],index=target.words.findIndex(w=>w.id===id);if(index>=0)target.words[index]={...mergeWord(word,target.words[index]),id};}
+  }
   const history = new Map();
   for (const event of [...remote.history, ...local.history]) {
     if (!event || typeof event.wordId !== 'string') continue;

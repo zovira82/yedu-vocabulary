@@ -1,8 +1,11 @@
-import {mkdir,readdir,copyFile,writeFile,readFile} from 'node:fs/promises';
+import {mkdir,copyFile,writeFile,readFile,cp} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const root=new URL('../',import.meta.url);
 await mkdir(new URL('docs/',root),{recursive:true});
-for(const name of await readdir(new URL('public/',root)))await copyFile(new URL('public/'+name,root),new URL('docs/'+name,root));
+await mkdir(new URL('public/vendor/',root),{recursive:true});
+for(const [source,target] of [['mammoth/mammoth.browser.min.js','mammoth.browser.min.js'],['mammoth/LICENSE','mammoth-LICENSE'],['pdfjs-dist/legacy/build/pdf.min.mjs','pdf.min.mjs'],['pdfjs-dist/legacy/build/pdf.worker.min.mjs','pdf.worker.min.mjs'],['pdfjs-dist/LICENSE','pdfjs-LICENSE']])await copyFile(new URL('node_modules/'+source,root),new URL('public/vendor/'+target,root));
+for(const folder of ['cmaps','standard_fonts'])await cp(new URL('node_modules/pdfjs-dist/'+folder+'/',root),new URL('public/vendor/'+folder+'/',root),{recursive:true});
+await cp(new URL('public/',root),new URL('docs/',root),{recursive:true});
 await writeFile(new URL('docs/.nojekyll',root),'');
 const html=await readFile(new URL('docs/index.html',root),'utf8');
 assert(!/(?:src|href)="\/(?!\/)/.test(html),'Pages assets must use relative paths');

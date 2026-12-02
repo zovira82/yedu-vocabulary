@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261202-clean3';
+import {knowledgePrompt} from './knowledge.js?v=20261203-organize';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -33,7 +33,8 @@ export function examTitle({year, month, paper, topic, part, title}) {
 }
 
 export function topicOf(deck) {
-  return Object.hasOwn(TOPICS, deck.exam?.topic) ? deck.exam.topic : 'reading';
+  if(Object.hasOwn(TOPICS, deck.exam?.topic))return deck.exam.topic;
+  return Object.entries(TOPICS).find(([key,label])=>key!=='other'&&String(deck.title||'').includes(label))?.[0]||'other';
 }
 
 export function doubaoPrompt(exam, mode = 'words') {

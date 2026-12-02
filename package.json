@@ -1,1 +1,1 @@
-{"name":"yedu-vocabulary","private":true,"type":"module","scripts":{"dev":"node scripts/dev.mjs","build":"node scripts/build-pages.mjs","check":"node scripts/check.mjs"}}
+{"name":"yedu-vocabulary","private":true,"type":"module","scripts":{"dev":"node scripts/dev.mjs","build":"node scripts/build-pages.mjs","check":"node scripts/check.mjs"},"dependencies":{"mammoth":"1.13.0","pdfjs-dist":"6.5.438"}}
