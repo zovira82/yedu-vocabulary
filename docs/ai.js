@@ -1,4 +1,4 @@
-import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261201-knowledge1';
+import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261202-reading2';
 const ENDPOINT='https://api.deepseek.com/chat/completions';
 export async function reviewKnowledge({text,topic='reading',kind='note',origin='provided',key,model},request=fetch){
  if(typeof text!=='string'||!text.trim()||text.length>50000)throw Error('请提供 1–50000 字符的笔记或分析材料。');

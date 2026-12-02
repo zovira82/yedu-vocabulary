@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js?v=20261201-knowledge1';
+import {WORD_DETAILS} from './study-data.js?v=20261202-reading2';
 
 export function normalizeWords(rows){
  if(!Array.isArray(rows)||rows.length>500)throw Error('每次请导入 1–500 个单词。');
@@ -6,7 +6,7 @@ export function normalizeWords(rows){
  for(const r of rows){
   if(!r||typeof r!=='object')continue;
   const word=String(r.word??r.单词??'').trim();
-  const kind=r.kind==='sentence'?'sentence':r.kind==='phrase'||word.includes(' ')?'phrase':'word';
+  const kind=r.kind==='sentence'||/[.!?]$/.test(word)&&word.split(/\s+/).length>=6?'sentence':r.kind==='phrase'||word.includes(' ')?'phrase':'word';
   const valid=kind==='sentence'?/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(word):/^[a-zA-Z][a-zA-Z ’'\-().]{0,99}$/.test(word);
   if(!valid){if(r.kind==='sentence')throw Error('整句答案应为 600 字符以内的英文句子，请检查格式。');continue;}
   const source=String(r.source??'').trim().slice(0,3000);
@@ -17,7 +17,7 @@ export function normalizeWords(rows){
   const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);
   const details=Object.fromEntries(Object.entries(WORD_DETAILS).map(([key,label])=>[key,field(key,key==='notes'?'助记':label)]));
   const alternatives=Array.isArray(r.alternatives)?r.alternatives.filter(v=>typeof v==='string'&&/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(v.trim())).slice(0,10):[];
-  words.push({word,kind,source,sourceIndex,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai});
+  words.push({word,kind,source,sourceIndex,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:r.exampleSource==='material-translation'?'material-translation':''});
  }
  if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
  return words;

@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261201-knowledge1';
+import {knowledgePrompt} from './knowledge.js?v=20261202-reading2';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -44,9 +44,9 @@ export function doubaoPrompt(exam, mode = 'words') {
     : `请整理我提供的六级${TOPICS[exam.topic]}材料，归档到「${examTitle(exam)}」。以我提供的题目、译文和课堂内容为依据，不根据年份编造真题。`;
   const wordRules = translation
     ? `用途是看中文默写，最终能写出整篇翻译的每个部分，不是只挑十个左右的重点词。逐句覆盖全部原文，不限制总条数，不按“重要程度”删掉需要写出的表达。
-按原文顺序逐句编号，每句依次生成关键单词（kind="word"）、全部有意义的短语或表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。所有条目放进同一个 words 数组。
-每条填 source 为所属句的完整中文原文，sourceIndex 为从 1 开始的原句编号。不同句里重复的表达也保留，便于逐句检查覆盖。
-短语须覆盖主干动作、对象、修饰、时间地点、数量、因果转折等每个实义片段，不遗漏分句。仅 a、the、is、of 等基础功能词无需单独出题，完整短语和句子必须保留它们。
+按原文顺序逐句编号，每句生成最少的一组互不重叠的完整表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。单词已包含在表达块里就不单独出题；短语已包含在更完整的表达里就不再重复拆分。只有不属于任何表达块、确实值得单独记忆的词才用 kind="word"。所有条目放进同一个 words 数组。
+每条填 source 为所属句的完整中文原文，sourceIndex 为从 1 开始的原句编号。相同表达跨句出现时只出一道题，在 notes 记录其他原句来源。
+表达块合起来须覆盖主干动作、对象、修饰、时间地点、数量、因果转折等每个实义片段，不遗漏分句；不要同时给 care、elderly care、elderly care model 三层重叠答案。优先完整、常用、可复用的搭配。仅 a、the、is、of 等基础功能词无需单独出题，完整短语和句子必须保留它们。
 word 放一个英文答案。单词或短语通常 1–8 个词；kind="sentence" 允许完整句子及标点，最长 600 字符。不用省略号代替原文，不用 sb./sth. 占位符，不把多个答案用斜杠连接。
 meaning 只写与当前语境对应的一条中文含义，必要时加中文语境，不能含英文答案，不能把多个无关义项堆成默写题。
 alternatives 只收录在该中文题面下可以直接替代的完整英文答案。仅意思相近、词性不同或介词搭配不同的表达放在 synonyms 或 distinctions，不能当成正确答案。
@@ -67,7 +67,7 @@ analyses 每条包含 title（句法考点）、topic（reading）、origin（de
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。不得自拟例句，不为了缩短句子而改写或截断；没有英文原句时这两个字段留空。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
-forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。无可靠内容用空字符串，alternatives 用数组，sourceIndex 用整数。同一句内去重，不遗漏我明确标出的词句。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
+forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。无可靠内容用空字符串，alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 
 下面是我的材料（中文原文、已有译文或词句总结）：
 `;
@@ -145,6 +145,10 @@ export function studyWords(words, mode = 'new', deckId, startId, now = Date.now(
     const index=pool.findIndex(word=>word.id===startId);
     return index<0?[]:pool.slice(index);
   }
+  if(mode!=='favorites'){
+    const translations=pool.filter(word=>word.topic==='translation'),kept=new Set(translationUnits(translations));
+    pool=pool.filter(word=>word.topic!=='translation'||kept.has(word));
+  }
   if(mode==='new'||mode==='book')return pool.filter(word=>!word.reviews);
   if(mode==='due')return pool.filter(word=>word.reviews&&(!word.due||word.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0));
   if(mode==='manual')return pool.filter(word=>word.reviews);
@@ -172,4 +176,26 @@ export function hasCheckpoint({queue, checkpoint}) {
   return checkpoint.length === 7 || (!queue.length && checkpoint.length > 0);
 }
 
-export function hasOriginalExample(word){return !!word.example?.trim()&&!/自拟|自编|虚构例句/.test(word.example+(word.translation||''));}
+export function translationUnits(words){
+ const rows=words.filter(word=>!word.deleted&&!word.suspended&&word.kind!=='sentence');
+ const normalized=rows.map(word=>' '+spellTokens(word.word).join(' ')+' ');
+ const contains=(outer,inner)=>{
+  const a=spellTokens(outer),b=spellTokens(inner);if(a.length<=b.length||a.length>12)return false;
+  return a.some((_,start)=>start+b.length<=a.length&&b.every((token,i)=>lookupForms(token).some(form=>lookupForms(a[start+i]).includes(form))));
+ };
+ return rows.filter((word,index)=>!rows.some((other,j)=>j!==index&&(word.deckId||'')===(other.deckId||'')&&
+  ((normalized[j]===normalized[index]&&word.meaning===other.meaning&&j<index)||
+   (word.source||'')===(other.source||'')&&contains(other.word,word.word))));
+}
+export function exampleIssue(word){
+ if(!word.example?.trim())return '';
+ if(word.exampleStatus==='unverified')return '原句来源待核对';
+ if(/自拟|自编|虚构例句/.test(word.example+(word.translation||'')))return '不是材料原句';
+ const aliases={left:'leave',leaving:'leave',went:'go',gone:'go',going:'go',held:'hold',holding:'hold',took:'take',taken:'take',taking:'take',brought:'bring',bought:'buy',thought:'think'};
+ const forms=token=>new Set([...lookupForms(token),aliases[token]].filter(Boolean));
+ const sentence=spellTokens(word.example).map(forms);
+ const target=spellTokens(word.word.replace(/\([^)]*\)/g,'')).filter(token=>!BASIC_WORDS.has(token)&&!['sb','sth','one','own'].includes(token));
+ const matches=target.every(token=>{const variants=forms(token);return sentence.some(set=>[...variants].some(v=>set.has(v)));});
+ return target.length&&!matches?'词条与例句可能不对应':'';
+}
+export function hasOriginalExample(word){return !!word.example?.trim()&&!exampleIssue(word);}
