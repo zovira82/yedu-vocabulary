@@ -1,4 +1,4 @@
-import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261203-organize';
+import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261203-organize2';
 const ENDPOINT='https://api.deepseek.com/chat/completions';
 export async function reviewCatalog({decks,key,model},request=fetch){
  if(!key||!model)throw Error('请先在设置保存 DeepSeek Key 和模型。');
