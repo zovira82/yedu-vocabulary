@@ -17,7 +17,7 @@
 <div id="importWordFields"><div class="document-upload"><button type="button" id="selectWordFile" class="secondary">选择文档</button><span>Word / PDF / TXT / MD</span><input type="file" id="wordFile" accept=".docx,.pdf,.txt,.md" hidden></div><div class="pastehead"><label for="raw">词表内容</label><div><button id="example" class="text">示例</button><button id="prompt" class="text">豆包提示词</button></div></div>
 <p id="promptPurpose" class="formatnote"></p>
 <textarea id="raw" rows="5" aria-label="词表内容" placeholder="粘贴豆包整理的 JSON，或每行一个词&#10;单词 | 释义 | 例句（可选）"></textarea>
-<div class="formatnote">编号词表可在本机直接解析。需要补例句或整理散乱材料时，用 DeepSeek。</div></div>
+<div class="formatnote">直接解析可快速保存词表。DeepSeek 会按文档的标题、表格和原句整理，按需补充用法或例句。</div></div>
 <details id="noteInput" open><summary>添加本题补充笔记</summary>
 <div class="pastehead" id="noteTools" hidden><label for="rawNote">笔记内容</label><div><button id="noteExample" class="text" aria-expanded="false">看格式</button><button id="notePrompt" class="text">豆包提示词</button></div></div>
 <div id="noteSample" hidden></div>
@@ -36,4 +36,4 @@
 <div class="settings-actions"><button id="connectSync" class="primary">连接并同步</button><button id="runSync" class="secondary">立即同步</button><button id="disconnectSync" class="text">断开</button></div>
 <p class="muted" id="syncStatus" role="status"></p>
 </details></dialog>
-<div id="toast" role="status"></div><script type="module" src="./app.js?v=20261203-fast"></script></body></html>
+<div id="toast" role="status"></div><script type="module" src="./app.js?v=20261203-adaptive"></script></body></html>

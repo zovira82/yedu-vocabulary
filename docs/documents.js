@@ -15,7 +15,20 @@ export async function readStudyDocument(file,onProgress=()=>{}){
  const extension=file.name.split('.').pop().toLowerCase();let text;
  if(['txt','md'].includes(extension))text=await file.text();
  else if(extension==='docx'){
-  const mammoth=await loadMammoth();const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});text=result.value;
+  const mammoth=await loadMammoth();
+  const result=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()},{convertImage:mammoth.images.imgElement(async()=>({alt:''}))});
+  const template=document.createElement('template');template.innerHTML=result.value;
+  for(const br of template.content.querySelectorAll('br'))br.replaceWith('\n');
+  for(const part of template.content.querySelectorAll('td p, th p, li p'))part.append(' ');
+  for(const list of [...template.content.querySelectorAll('ol,ul')].reverse()){
+   const lines=Array.from(list.children,(item,i)=>(list.tagName==='OL'?(Number(list.getAttribute('start')||1)+i)+'. ':'• ')+item.textContent.trim());
+   list.replaceWith('\n'+lines.join('\n')+'\n');
+  }
+  for(const table of template.content.querySelectorAll('table')){
+   const lines=Array.from(table.rows,row=>Array.from(row.cells,cell=>cell.textContent.trim().replace(/\s+/g,' ')).join('\t'));
+   table.replaceWith('\n\n'+lines.join('\n')+'\n\n');
+  }
+  text=Array.from(template.content.childNodes,node=>node.textContent.trim()).filter(Boolean).join('\n\n');
  }else if(extension==='pdf'){
   const pdfjs=await import('./vendor/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
   let pdf,task;

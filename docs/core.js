@@ -24,6 +24,7 @@ export function normalizeWords(rows){
 }
 export function parseNumberedList(text,strict=false){
  // Printed vocabulary lists often put the pronunciation and definition on different lines.
+ const fields={词组:'collocations',搭配:'collocations',常用搭配:'collocations',例句翻译:'translation',例句:'example',原句:'example',译文:'translation',释义:'meaning',助记:'mnemonic',近义词:'synonyms',反义词:'antonyms',词形:'forms',辨析:'distinctions',词根词缀:'roots'};
  const clean=text.replace(/\r/g,'').split('\n').map(line=>line.trim()).filter(line=>
   !/^(?:【\s*第\s*\d+\s*页\s*】|[-—–]\s*\d+\s*[-—–]|第[零一二三四五六七八九十百\d]+天\s*(?:[（(][^()（）]*[）)])?)$/.test(line)&&
   !/^(?:大学英语|英语)?[四六]级.{0,18}\d+\s*(?:个)?词(?:汇)?$/.test(line)
@@ -37,8 +38,10 @@ export function parseNumberedList(text,strict=false){
    const row={word:head[1].trim(),phonetic:head[2]||head[3]||'',meaning:''};
    let field='meaning';
    for(const line of [head[4],...lines].filter(Boolean)){
-    const label=line.match(/^(词组|搭配|例句翻译|例句|原句|译文|释义|助记)\s*[:：]\s*(.*)/);
-    if(label)field=({词组:'collocations',搭配:'collocations',例句翻译:'translation',例句:'example',原句:'example',译文:'translation',释义:'meaning',助记:'mnemonic'})[label[1]];
+    const label=line.match(/^([\p{L} ]{1,16})\s*[:：]\s*(.*)/u);
+    // Let the model read unfamiliar labels from the raw entry instead of guessing their column.
+    if(label&&!Object.hasOwn(fields,label[1].trim()))return null;
+    if(label)field=fields[label[1].trim()];
     row[field]=[row[field],label?label[2]:line].filter(Boolean).join(' ');
    }
    return row;

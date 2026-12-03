@@ -1,13 +1,13 @@
-import {collectVocabulary,preserveInputExamples} from './vocabulary-import.js?v=20261203-fast';
-import {readStudyDocument,splitDocument} from './documents.js?v=20261203-fast';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261203-adaptive';
+import {readStudyDocument,splitDocument} from './documents.js?v=20261203-adaptive';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261203-fast';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261203-fast';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261203-fast';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261203-fast';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261203-fast';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-fast';
-import {parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261203-fast';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-adaptive';
+import {parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261203-adaptive';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
@@ -254,11 +254,15 @@ function openKnowledgeImport(topic=activeTopic,kind='note',existing=null){
   try{
    if(audit&&!apiKey)throw Error('请先在设置保存 DeepSeek Key，或点“直接导入”预览。');
    if(audit){
-    const chunks=splitDocument(text);documents=[];
-    for(let i=0;i<chunks.length;i++){
-     if(!dialog.open)return;status.textContent=`DeepSeek 正在整理 ${i+1} / ${chunks.length}…`;
-     const result=await requestKnowledge({...options,text:(options.source?'材料来源：'+options.source+'\n':'')+chunks[i]});documents.push(...result.documents);
-    }
+    const chunks=splitDocument(text);let done=0;
+    status.textContent=`DeepSeek 已整理 0 / ${chunks.length} 段…`;
+    const parts=await mapBatches(chunks,async chunk=>{
+     if(!dialog.open)throw Error('整理已关闭。');
+     const result=await requestKnowledge({...options,text:(options.source?'材料来源：'+options.source+'\n':'')+chunk});
+     status.textContent=`DeepSeek 已整理 ${++done} / ${chunks.length} 段…`;
+     return result.documents;
+    });
+    documents=parts.flat();
     documents=documents.filter((doc,index,all)=>all.findIndex(other=>other.title===doc.title&&other.note===doc.note&&other.exam.topic===doc.exam.topic)===index);
    }else{if(text.length>50000)throw Error('长文档请使用 DeepSeek 整理，系统会自动分段。');documents=parseKnowledge(text,options);}
    documents=documents.map(doc=>({...doc,source:doc.source||options.source}));
@@ -362,9 +366,9 @@ function lookupHtml(text) {
   index%2&&!BASIC_WORDS.has(part.toLowerCase())?`<button class="lookup-word" data-lookup="${esc(part)}">${esc(part)}</button>`:esc(part)).join('');
 }
 const lookupCache=new Map();
-async function requestWords(text) {
- if(location.hostname.endsWith('.github.io'))return organizeDirect({text,key:apiKey,model});
- const response=await fetch('/api/organize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,key:apiKey,model}),signal:AbortSignal.timeout(120000)});
+async function requestWords(text,mode='extract') {
+ if(location.hostname.endsWith('.github.io'))return organizeDirect({text,key:apiKey,model,mode});
+ const response=await fetch('/api/organize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,key:apiKey,model,mode}),signal:AbortSignal.timeout(120000)});
  let result;try{result=await response.json();}catch{throw Object.assign(Error('整理服务返回了无法读取的回复。'),{code:'BAD_RESPONSE'});}
  if(!response.ok)throw Object.assign(Error(result.error||'查询失败，请重试。'),{code:result.code});
  return result;
@@ -627,9 +631,10 @@ function preview(rows,page=0) {
  document.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>preview(draft.filter((_,index)=>index!==+button.dataset.remove),page));
 }
 
-function status(text,error=true) {
+function status(text,error=true,scroll=true) {
  const element=$('#importStatus');
  element.textContent=text; element.hidden=false; element.className=error?'import-error':'import-success';
+ if(!scroll)return;
  requestAnimationFrame(()=>{
   const target=!error&&$('.previewcount')?$('.previewcount'):element;
   target.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'nearest'});
@@ -714,7 +719,7 @@ $('#wordFile').onchange=async()=>{
   }
   const sourceText=$('#raw').value;
   const local=parseNumberedList(sourceText);
-  if(local){parsedSource=sourceText;preview(local);status(`已在本机识别 ${local.length} 个词条，可以保存。需要补例句时再点 DeepSeek。`,false);}
+  if(local){parsedSource=sourceText;preview(local);status(`已在本机识别 ${local.length} 个词条，可以保存。也可用 DeepSeek 按原文整理和补充。`,false);}
   else status('已读取 '+file.name+'。可直接解析或用 DeepSeek 整理。',false);
  }catch(error){if(dialog.open&&dialog.dataset.historyToken===token)status(error.message);}
  finally{controls.forEach((control,i)=>control.disabled=disabled[i]);input.value='';}
@@ -741,38 +746,56 @@ $('#aiParse').onclick=async()=>{
  if(!draft.length){
   try{const local=parseNumberedList(input);if(local){parsedSource=input;preview(local);}}catch{}
  }
- if(!apiKey){status(draft.length?'词表可以直接保存。补例句需要在设置中填写 DeepSeek Key。':'请先在设置中保存 DeepSeek API Key。');return;}
+ if(!apiKey){status(draft.length?'词表可以直接保存。使用 AI 整理需要在设置中填写 DeepSeek Key。':'请先在设置中保存 DeepSeek API Key。');return;}
  if(batchCache.input!==input||batchCache.model!==model)batchCache={input,model,parts:new Map()};
- const cachedRequest=async part=>{
+ const cachedRequest=async (part,mode)=>{
+  if(!$('#importDialog').open)throw Error('已停止整理。');
   if(batchCache.parts.has(part))return batchCache.parts.get(part);
-  const result=await requestWords(part);batchCache.parts.set(part,result);return result;
+  const result=await requestWords(part,mode);batchCache.parts.set(part,result);return result;
  };
  const button=$('#aiParse');
  $('#confirmImport').disabled=true;
  $('#preview').inert=true;
  button.disabled=true; $('#selectWordFile').disabled=true; button.textContent='解析中…';
  $('#parse').disabled=true; $('#raw').disabled=true; $('#example').disabled=true;
- status('正在整理词表…',false);
+ status('正在识别文档结构…',false);
  try{
   const imported=splitImport(input);
   const numbered=parseNumberedList(imported.wordText);
-  const payload=numbered?JSON.stringify(numbered.filter(row=>!row.example).map(row=>({word:row.word,meaning:row.meaning,collocations:row.collocations||undefined}))):imported.wordText;
-  const result={words:payload==='[]'?[]:await collectVocabulary(payload,cachedRequest,(index,total)=>status(`正在整理词表 ${index} / ${total}…`,false))};
-  let inputRows=[];
-  try{inputRows=parseText(imported.wordText);}catch{/* Free-form materials may not contain structured word/example pairs. */}
-  result.words=preserveInputExamples(result.words,inputRows);
-  if(numbered){
-   const enhanced=new Map(result.words.map(row=>[String(row.word).toLowerCase(),row]));
-   result.words=numbered.map(original=>{
-    const supplement=enhanced.get(original.word.toLowerCase())||{};
-    const merged={...original};
-    for(const [key,value] of Object.entries(supplement))if(!merged[key]&&value)merged[key]=value;
-    return merged;
-   });
+  const entries=numberedEntries(imported.wordText,numbered);
+  const progress=(done,total)=>status(`DeepSeek 已整理 ${done} / ${total} 批`,false,false);
+  let words=[];
+  if(entries){
+   // Associate by the source entry; edited or removed preview rows stay as the user left them.
+   if(!draft.length){draft=numbered.map(row=>({...row}));parsedSource=input;}
+   const originals=new Map(draft.map(row=>[row.word.toLowerCase(),row]));
+   const rows=numbered.map(row=>originals.get(row.word.toLowerCase()));
+   const apply=patches=>{
+    for(const {id,...patch} of patches){
+     const row=rows[id];if(!row)continue;
+     for(const [field,value] of Object.entries(patch)){
+      if(field==='exampleSource')continue;
+      if(field==='translation'&&patch.example&&row.example&&row.example!==patch.example)continue;
+      if(row[field]&&field!=='meaning')continue;
+      if(field==='meaning'&&row.meaning!==numbered[id].meaning)continue;
+      row[field]=value;
+      if(field==='example')row.exampleSource=patch.exampleSource;
+     }
+    }
+   };
+   await collectVocabulary(JSON.stringify(entries),part=>cachedRequest(part,'supplement'),progress,apply);
+   words=draft;
+  }else if(imported.wordText!=='[]'){
+   words=await collectVocabulary(imported.wordText,part=>cachedRequest(part,'extract'),progress);
+   // Arbitrary table columns must be interpreted from their headings by the model.
+   if(numbered||/^\s*[\[{]/.test(imported.wordText)){
+    let known=numbered||[];try{known=parseText(imported.wordText);}catch{}
+    words=preserveInputExamples(words,known);
+   }
   }
-  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note'}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText; parsedSource=input; preview(result.words.length?normalizeWords(result.words):[]);
+  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note'}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText; parsedSource=input; preview(words.length?normalizeWords(words):[]);
   status('整理完成，请核对 AI 补充内容。',false);
- }catch(error){status((error.name==='TimeoutError'?'整理超时。':error.message)+(draft.length?' 已识别的词表仍可保存。':'')+(batchCache.parts.size?' 再点 DeepSeek 会继续已完成的进度。':''));}
+ }catch(error){if(draft.length)preview(draft);status((error.name==='TimeoutError'?'整理超时。':error.message)+(draft.length?' 已识别的词表仍可保存。':'')+(batchCache.parts.size?' 再点 DeepSeek 会继续已完成的进度。':''));}
  finally{
   $('#confirmImport').disabled=false;$('#preview').inert=false;button.disabled=false; $('#selectWordFile').disabled=false; button.textContent='DeepSeek 解析';
   $('#parse').disabled=false; $('#raw').disabled=false; $('#example').disabled=false;

@@ -363,3 +363,31 @@ const repaired=await collectVocabulary('transient',async part=>{
 });
 assert.equal(malformedAttempts,2);assert.equal(repaired[0].word,'transient');
 console.log('600-entry PDF text, complete save normalization and malformed-response recovery passed');
+
+const {numberedEntries}=await import('../public/vocabulary-import.js');
+const entries=numberedEntries(sixHundred,localBook);
+assert.equal(entries.length,600);
+assert.match(entries[0].entry,/六级考前冲刺600词/);
+assert.match(entries[1].entry,/词组：/);
+let inFlight=0,peak=0,requests=0;
+const doneProgress=[];
+const supplements=await collectVocabulary(JSON.stringify(entries),async part=>{
+ requests++;peak=Math.max(peak,++inFlight);
+ await new Promise(resolve=>setTimeout(resolve,2));
+ inFlight--;
+ const batch=JSON.parse(part);
+ const words=batch.map(({id})=>id===0?{id,example:'The change was transient.'}:{id}).reverse();
+ return readVocabularyResponse(Response.json({choices:[{message:{content:JSON.stringify({words})}}]}),part,'supplement');
+},(done,total)=>doneProgress.push([done,total]));
+assert.equal(requests,25);assert.equal(peak,3);assert.deepEqual(doneProgress.at(-1),[25,25]);
+assert.deepEqual(supplements.map(row=>row.id),entries.map(row=>row.id));
+assert.equal(supplements[0].exampleSource,'generated');
+const originalPart=JSON.stringify([{id:4,entry:'例句：The effect was transient.'},{id:5,entry:'释义：可持续性'}]);
+const withPatches=words=>Response.json({choices:[{message:{content:JSON.stringify({words})}}]});
+assert.equal((await readVocabularyResponse(withPatches([{id:5},{id:4,example:'The effect was transient.'}]),originalPart,'supplement')).words[0].exampleSource,'material');
+await assert.rejects(()=>readVocabularyResponse(withPatches([{id:4},{id:4}]),originalPart,'supplement'),/有效词表/);
+const tables=[];
+await collectVocabulary('近义词辨析\n中文\t原句\t单词\n'+Array.from({length:52},(_,i)=>'短暂的\tThe effect was transient.\tterm'+i).join('\n'),async part=>{tables.push(part);return {words:[]};});
+assert.equal(tables.length,3);
+assert.ok(tables.every(part=>part.startsWith('近义词辨析\n中文\t原句\t单词\n')));
+console.log('Adaptive import passed: 600 source entries, 25 requests, peak concurrency 3, reordered patches and table headers.');
