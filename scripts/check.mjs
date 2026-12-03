@@ -343,3 +343,23 @@ assert.equal(sourcedWord({example:'This policy supports sustainability.'},handou
 assert.equal(normalizeWords([{...printed[1],exampleSource:'generated'}])[0].exampleSource,'generated');
 
 assert.equal(preserveInputExamples([{word:'word',example:'New example.'}],[{word:'word',example:'Original example.'}])[0].example,'Original example.');
+
+// Exercise the photographed cover, repeating page numbers, day labels and the 600th entry.
+const sixHundred=Array.from({length:600},(_,i)=>{
+ const name=i===0?'transient':'term'+String.fromCharCode(97+Math.floor(i/26),97+i%26);
+ const header=i%60===0?`【第 ${i/60+1} 页】\n- ${i/60+1} -\n六级考前冲刺600词\n第${i/60+1}天(${i+1}-${i+60})\n`:'';
+ return header+`${i+1}. ${name} [træn] adj.短暂的\n词组：${name} change（变化）`;
+}).join('\n');
+const localBook=parseText(sixHundred);
+assert.equal(localBook.length,600);assert.equal(normalizeWords(localBook).length,600);
+assert.equal(localBook[0].word,'transient');assert.equal(localBook[599].meaning,'adj.短暂的');
+assert.ok(localBook.every(row=>!row.collocations.includes('【')&&!row.collocations.includes('冲刺')));
+const {readVocabularyResponse}=await import('../public/vocabulary-import.js');
+let malformedAttempts=0;
+const repaired=await collectVocabulary('transient',async part=>{
+ malformedAttempts++;
+ const res=malformedAttempts===1?new Response('<html>'):Response.json({choices:[{message:{content:'```json\n[{"word":"transient","meaning":"短暂的"}]\n```'}}]});
+ return readVocabularyResponse(res,part);
+});
+assert.equal(malformedAttempts,2);assert.equal(repaired[0].word,'transient');
+console.log('600-entry PDF text, complete save normalization and malformed-response recovery passed');

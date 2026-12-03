@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261203-flex';
+import {knowledgePrompt} from './knowledge.js?v=20261203-fast';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',

@@ -1,7 +1,7 @@
-import {WORD_DETAILS} from './study-data.js?v=20261203-flex';
+import {WORD_DETAILS} from './study-data.js?v=20261203-fast';
 
 export function normalizeWords(rows){
- if(!Array.isArray(rows)||rows.length>500)throw Error('每次请导入 1–500 个单词。');
+ if(!Array.isArray(rows)||rows.length>5000)throw Error('每次最多导入 5000 个单词。');
  const seen=new Set();const words=[];
  for(const r of rows){
   if(!r||typeof r!=='object')continue;
@@ -22,10 +22,12 @@ export function normalizeWords(rows){
  if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
  return words;
 }
-export function parseText(text){
- const clean=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
- if(clean.startsWith('[')||clean.startsWith('{')){try{const data=JSON.parse(clean);return normalizeWords(Array.isArray(data)?data:data.words);}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+export function parseNumberedList(text,strict=false){
  // Printed vocabulary lists often put the pronunciation and definition on different lines.
+ const clean=text.replace(/\r/g,'').split('\n').map(line=>line.trim()).filter(line=>
+  !/^(?:【\s*第\s*\d+\s*页\s*】|[-—–]\s*\d+\s*[-—–]|第[零一二三四五六七八九十百\d]+天\s*(?:[（(][^()（）]*[）)])?)$/.test(line)&&
+  !/^(?:大学英语|英语)?[四六]级.{0,18}\d+\s*(?:个)?词(?:汇)?$/.test(line)
+ ).join('\n').trim();
  const blocks=clean.split(/\n(?=\s*\d+[.、)．]\s*[A-Za-z])/);
  if(/^\s*\d+[.、)．]\s*[A-Za-z]/.test(clean)&&blocks.every(block=>!block.includes('|'))){
   const printed=blocks.map(block=>{
@@ -41,8 +43,16 @@ export function parseText(text){
    }
    return row;
   });
-  if(printed.every(r=>r&&r.meaning))return normalizeWords(printed);
+  if(printed.every(r=>r&&r.meaning&&/^[a-z][a-z '-]{0,99}$/i.test(r.word)))return normalizeWords(printed);
+  if(strict)throw Error('有编号词条的格式无法识别，可用 DeepSeek 解析这份材料。');
  }
+ return null;
+}
+export function parseText(text){
+ const clean=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+ if(clean.startsWith('[')||clean.startsWith('{')){try{const data=JSON.parse(clean);return normalizeWords(Array.isArray(data)?data:data.words);}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+ const printed=parseNumberedList(clean,true);
+ if(printed)return printed;
  const rows=[];
  for(let line of clean.split('\n')){line=line.trim().replace(/^\s*(?:[-*•]|\d+[.)、])\s*/,'').replace(/\*\*/g,'');if(!line||/^\|?\s*[-:]+\s*\|/.test(line))continue;let cells=line.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t+/);if(cells.length<2){const match=line.match(/^([a-zA-Z][a-zA-Z '\-]*?)\s*(?:[:：]|\s[-—–]\s|\s{2,})\s*(.+)$/);if(match)cells=match.slice(1);else continue;}rows.push({word:cells[0],meaning:cells[1],example:cells[2]??'',translation:cells[3]??'',notes:cells[4]??''});}return normalizeWords(rows);
 }
