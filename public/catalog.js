@@ -1,8 +1,9 @@
-import {topicOf} from './study-data.js?v=20261203-organize2';
-import {mergeWord} from './sync.js?v=20261203-organize2';
+import {topicOf} from './study-data.js?v=20261203-books3';
+import {mergeWord} from './sync.js?v=20261203-books3';
 export function materialKey(deck){
  if(deck.notebook||!deck.words?.length)return '';
  const e=deck.exam||{};
+ if(topicOf(deck)==='other')return '';
  if(e.family==='postgraduate')return ['postgraduate',e.year,e.paper,topicOf(deck),e.part].join('|');
  if(e.year&&['6','12'].includes(String(e.month))&&['1','2','3'].includes(String(e.paper)))return ['cet6',e.year,Number(e.month),e.paper,topicOf(deck)].join('|');
  return '';

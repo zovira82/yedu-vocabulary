@@ -24,7 +24,7 @@ assert.equal(lateMerge.decks[0].words[0].id,'wa');
 import {parseText,normalizeWords,schedule,recognize} from '../public/core.js';
 import {organize,grade,reviewNotes} from '../worker/index.js';
 import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from '../public/ai.js';
-import {cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,annotationParts,readingChunks} from '../public/knowledge.js';
+import {noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,annotationParts,readingChunks} from '../public/knowledge.js';
 import {loadApiSettings,saveApiSettings} from '../public/settings.js';
 import {advanceQueue,doubaoPrompt,noteSections,examTitle,hasCheckpoint,spellingHint,spellingSlots,spellingMatches,splitImport,startQueue,studyWords,translationUnits,exampleIssue,hasOriginalExample,BASIC_WORDS,lookupForms} from '../public/study-data.js';
 import {mergeLearning,syncLearning,saveLearningData} from '../public/sync.js';
@@ -318,3 +318,9 @@ assert.deepEqual(normalizeKnowledge([{title:'句法',markdown:'## 规则\n核对
 assert.equal(normalizeKnowledge([{markdown:'通用知识'}],{topic:'auto'})[0].exam.topic,'other');
 assert.throws(()=>normalizeKnowledge([{markdown:'正文',checks:[{prompt:'题目',answer:123}]}]),/自测题/);
 console.log('Document boundaries, catalog validation, merge redirects and note self-tests passed');
+
+assert.equal(noteChapter({title:'动作同义替换：参与、坚持与提倡'}),'词汇与表达');
+assert.equal(noteChapter({title:'翻译原句结构拆解：长江经济带'}),'句法与原句');
+assert.equal(noteChapter({chapter:'错题复盘',title:'常用搭配'}),'错题复盘');
+
+assert.equal(materialKey({title:'课外词汇',words:[{}],exam:{topic:'other',year:2026,month:12,paper:1}}),'');
