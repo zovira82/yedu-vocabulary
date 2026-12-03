@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261203-books3';
+import {knowledgePrompt} from './knowledge.js?v=20261203-flex';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -66,7 +66,7 @@ ${exam.topic==='reading'?`阅读还须输出 analyses 数组和 notes 数组，�
 analyses 每条包含 title（句法考点）、topic（reading）、origin（derived）、source、tags、markdown。notes 同样结构，按一个知识点一条归纳，必须区分原笔记 provided 与你归纳的 derived；没有学生作答时不得编造错因。不要把这些内容混进单词字段。`:''}
 输出要求：只输出一个合法 JSON 对象，顶层包含 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
 ${JSON.stringify(template, null, 2)}
-example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。不得自拟例句，不为了缩短句子而改写或截断；没有英文原句时这两个字段留空。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
+example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。原句不要改写或截断。无原句时可给一个简短例句及译文，exampleSource 填 generated，材料原句填 material。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
 forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。无可靠内容用空字符串，alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 

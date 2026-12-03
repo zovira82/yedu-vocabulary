@@ -1,12 +1,13 @@
-import {readStudyDocument,splitDocument} from './documents.js?v=20261203-books3';
-import {materialKey,mergeMaterials} from './catalog.js?v=20261203-books3';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261203-books3';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261203-books3';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261203-books3';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261203-books3';
+import {collectVocabulary,preserveInputExamples} from './vocabulary-import.js?v=20261203-flex';
+import {readStudyDocument,splitDocument} from './documents.js?v=20261203-flex';
+import {materialKey,mergeMaterials} from './catalog.js?v=20261203-flex';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261203-flex';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261203-flex';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261203-flex';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261203-flex';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-books3';
-import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261203-books3';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-flex';
+import {parseText,normalizeWords,schedule,recognize} from './core.js?v=20261203-flex';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
@@ -224,7 +225,7 @@ function openKnowledgeImport(topic=activeTopic,kind='note',existing=null){
  <label>来源（可选）<input name="source" maxlength="600" placeholder="如 2025年6月 第1套 第46题；未知留空" value="${esc(existing?.source||'')}"></label>
  <div class="pastehead"><label for="knowledgeRaw">${kind==='analysis'?'长难句材料':'笔记内容'}</label><button class="text" data-knowledge-prompt>豆包提示词</button></div>
  <textarea id="knowledgeRaw" aria-label="笔记或长难句内容" maxlength="160000" rows="6" placeholder="粘贴豆包的 JSON、Markdown，或待整理的原材料">${esc(existing?.note||'')}</textarea>
- <p class="muted">选择文档或粘贴内容，整理后预览保存。只保留材料原例。</p>
+ <p class="muted">选择文档或粘贴内容，整理后预览保存。优先用原例，缺少时可由 AI 补例。</p>
  <div data-knowledge-preview></div></div><div class="knowledge-footer"><p role="status"></p><button class="secondary" data-knowledge-parse>原样预览</button><button class="primary" data-knowledge-ai>DeepSeek 整理</button><button class="secondary" data-knowledge-edit hidden>返回编辑</button><button class="primary" data-knowledge-save hidden>保存</button></div>`;
  document.body.append(dialog);dialog.querySelector('[name="origin"]').value=existing?knowledgeMeta(existing).origin:kind==='analysis'?'derived':'provided';
  const raw=dialog.querySelector('textarea'),status=dialog.querySelector('[role="status"]'),save=dialog.querySelector('[data-knowledge-save]'),parse=dialog.querySelector('[data-knowledge-parse]'),ai=dialog.querySelector('[data-knowledge-ai]');
@@ -365,7 +366,7 @@ async function requestWords(text) {
  if(location.hostname.endsWith('.github.io'))return organizeDirect({text,key:apiKey,model});
  const response=await fetch('/api/organize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,key:apiKey,model}),signal:AbortSignal.timeout(120000)});
  const result=await response.json();
- if(!response.ok)throw Error(result.error||'查询失败，请重试。');
+ if(!response.ok)throw Object.assign(Error(result.error||'查询失败，请重试。'),{code:result.code});
  return result;
 }
 async function openLookup(term,wordId,deckId) {
@@ -383,7 +384,7 @@ async function openLookup(term,wordId,deckId) {
  const render=()=>{
   if(!dialog.open)return;
   body.innerHTML=`${found.word.toLowerCase()!==term.toLowerCase()?`<p class="muted">词形：${esc(found.word)}</p>`:''}<p class="lookup-origin">${found.deckTitle?esc(found.deckTitle):'DeepSeek 释义'}</p><p class="meaning">${lookupHtml(found.meaning)}</p>
-  ${hasOriginalExample(found)?`<div class="examplebox"><p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
+  ${hasOriginalExample(found)?`<div class="examplebox">${found.exampleSource==='generated'?'<small>AI 补例</small>':''}<p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
   ${detailsHtml(found)}<div class="quick-actions"><button class="primary" data-lookup-star>${found.starred?'已收藏':'加入收藏'}</button>${found.id?'<button class="secondary" data-lookup-edit>编辑词条</button><button class="text danger" data-lookup-delete>删除词条</button>':''}</div>`;
   body.querySelector('[data-lookup-star]').onclick=()=>{
    const next=structuredClone(data);let deck=next.decks.find(item=>item.id===found.deckId);
@@ -615,8 +616,8 @@ function preview(rows) {
  const notes=[draftNote,$('#rawNote').value.trim()].filter(Boolean).join('\n\n');
  $('#confirmImport').hidden=!(draft.length || draftDocuments.length || notes || importTarget);
  $('#preview').innerHTML=`<div class="previewcount"><h3>检查导入资料</h3><small>${rows.length} 项${rows.some(w=>w.kind==='sentence')?` · ${rows.filter(w=>w.kind==='sentence').length} 个整句`:''}${notes?' · 含笔记':''}${draftDocuments.length?' · '+draftDocuments.length+' 条笔记 / 分析':''}</small></div>
- ${rows.length?`<div class="tablewrap"><table><thead><tr><th>单词</th><th>释义</th><th>原句</th><th></th></tr></thead><tbody>
- ${rows.map((word,index)=>`<tr>${['word','meaning','example'].map(field=>`<td><input data-index="${index}" data-field="${field}" aria-label="第 ${index+1} 项 ${field}" value="${esc(word[field])}"></td>`).join('')}<td><button class="text" data-remove="${index}">移除</button></td></tr>`).join('')}
+ ${rows.length?`<div class="tablewrap"><table><thead><tr><th>单词</th><th>释义</th><th>例句</th><th></th></tr></thead><tbody>
+ ${rows.map((word,index)=>`<tr>${['word','meaning','example'].map(field=>`<td>${field==='example'&&word.exampleSource==='generated'?'<small>AI 补例</small>':''}<input data-index="${index}" data-field="${field}" aria-label="第 ${index+1} 项 ${field}" value="${esc(word[field])}"></td>`).join('')}<td><button class="text" data-remove="${index}">移除</button></td></tr>`).join('')}
  </tbody></table></div>`:''}${notes?`<details class="preview-note" open><summary>预览笔记</summary>${noteHtml(notes.slice(0,50000))}</details>`:''}${draftDocuments.map(doc=>`<details class="knowledge-preview" open><summary>${doc.noteKind==='analysis'?'长难句':'笔记'} · ${esc(doc.title)}</summary>${noteHtml(doc.note)}${noteChecks(doc)}</details>`).join('')}`;
  $('#preview').querySelectorAll('input').forEach(input=>input.oninput=()=>draft[+input.dataset.index][input.dataset.field]=input.value);
  document.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>preview(draft.filter((_,index)=>index!==+button.dataset.remove)));
@@ -666,7 +667,12 @@ $('#confirmImport').onclick=()=>{
    const existing=deck.words.find(item=>item.word.toLowerCase()===word.word.toLowerCase()&&(item.source||'')===(word.source||''))
     || deck.words.find(item=>item.word.toLowerCase()===word.word.toLowerCase()&&(!word.source||!item.source));
    if(existing){
-    for(const [key,value] of Object.entries(word)) if(Array.isArray(value)?value.length:typeof value==='string'?value.trim():value) existing[key]=value;
+    const keepExample=word.exampleSource==='generated'&&existing.exampleSource!=='generated'&&hasOriginalExample(existing);
+    for(const [key,value] of Object.entries(word)){
+     if(['example','exampleSource','exampleStatus','translation'].includes(key))continue;
+     if(Array.isArray(value)?value.length:typeof value==='string'?value.trim():value)existing[key]=value;
+    }
+    if(word.example&&!keepExample)Object.assign(existing,{example:word.example,exampleSource:word.exampleSource,exampleStatus:word.exampleStatus,translation:word.translation||(existing.example===word.example?existing.translation:'')});
     existing.contentAt=now;if(existing.deleted){existing.deleted=false;existing.deletionAt=now;}
    }else{
     deck.words.push({...word,id:deck.id+':'+encodeURIComponent(word.word.toLowerCase()+(word.source?'|'+word.source:'')),reviews:0,due:0,contentAt:now});
@@ -731,14 +737,10 @@ $('#aiParse').onclick=async()=>{
  status('正在整理词表…',false);
  try{
   const imported=splitImport(input);
-  const result={words:[]};
-  if(imported.wordText!=='[]'){
-   const parts=imported.wordText.length<=29000?[imported.wordText]:splitDocument(imported.wordText);
-   for(const [index,part] of parts.entries()){
-    if(parts.length>1)status(`正在整理第 ${index+1} / ${parts.length} 段…`,false);
-    result.words.push(...(await requestWords(part)).words);
-   }
-  }
+  const result={words:imported.wordText==='[]'?[]:await collectVocabulary(imported.wordText,requestWords,(index,total)=>status(`正在整理词表 ${index} / ${total}…`,false))};
+  let inputRows=[];
+  try{inputRows=parseText(imported.wordText);}catch{/* Free-form materials may not contain structured word/example pairs. */}
+  result.words=preserveInputExamples(result.words,inputRows);
   draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note'}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText; parsedSource=input; preview(result.words.length?normalizeWords(result.words):[]);
   status('整理完成，请核对 AI 补充内容。',false);
  }catch(error){status(error.name==='TimeoutError'?'整理超时，请稍后重试。':error.message);}
@@ -862,10 +864,10 @@ function renderReview() {
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>本题释义</strong></div><p class="meaning">${lookupHtml(word.meaning)}</p>
- ${hasOriginalExample(word)?`<div class="examplebox"><span class="examplelabel">${word.exampleSource==='material-translation'?'材料中的参考译文':'导入原句'}</span><p>${highlighted(word.example,word.word)}</p>
+ ${hasOriginalExample(word)?`<div class="examplebox"><span class="examplelabel">${word.exampleSource==='generated'?'AI 补例':word.exampleSource==='material-translation'?'材料中的参考译文':'导入原句'}</span><p>${highlighted(word.example,word.word)}</p>
  ${word.translation?`<small>${lookupHtml(word.translation)}</small>`:''}<button class="text" id="speakExample" ${englishVoice?'':'hidden'}>朗读例句</button></div>`:''}
  ${detailsHtml(word)}<div class="sourcecaption">${esc(word.deckTitle)}${word.ai?' · 含 AI 补充':''}</div></div>`
- :current.hint?`<div class="hintbox">${hasOriginalExample(word)?highlighted(word.example,word.word):'暂无原句提示'}<button class="text" id="showAll">查看释义</button></div>`
+ :current.hint?`<div class="hintbox">${hasOriginalExample(word)?(word.exampleSource==='generated'?'<small>AI 补例</small> ':'')+highlighted(word.example,word.word):'暂无例句提示'}<button class="text" id="showAll">查看释义</button></div>`
  :'<button class="recallprompt" id="hint">回想释义<span>查看例句提示</span></button>'}</div>
  <div class="studycontrols">${shown?`<div class="feedback study-feedback"><button class="text" id="easy">标记为太简单</button>
  <button class="text" id="correct">${current.grade==='good'?'改为不认识':'改为认识'}</button></div><button class="nextword" id="nextWord">下一个</button>`

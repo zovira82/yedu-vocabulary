@@ -76,7 +76,7 @@ const promptParsed=JSON.parse(promptExample);
 assert.deepEqual(Object.keys(promptParsed),['words']);
 const exampleWord=parseText(promptExample)[0];
 assert.equal(exampleWord.example,'');assert.equal(exampleWord.translation,'');assert(exampleWord.mnemonic);
-assert.match(wordsPrompt,/不得自拟例句/);assert.match(notesPrompt,/不得自拟例句/);assert(!notesPrompt.includes('2025年'));
+assert.match(wordsPrompt,/exampleSource 填 generated/);assert.match(notesPrompt,/AI 补例/);assert(!notesPrompt.includes('2025年'));
 assert(spellingMatches('take account of',exampleWord.alternatives));
 assert.match(notesPrompt,/保留我或老师明确提供的观点/);
 assert.match(notesPrompt,/原例和限制条件/);
@@ -324,3 +324,22 @@ assert.equal(noteChapter({title:'翻译原句结构拆解：长江经济带'}),'
 assert.equal(noteChapter({chapter:'错题复盘',title:'常用搭配'}),'错题复盘');
 
 assert.equal(materialKey({title:'课外词汇',words:[{}],exam:{topic:'other',year:2026,month:12,paper:1}}),'');
+
+const {collectVocabulary,sourcedWord,preserveInputExamples}=await import('../public/vocabulary-import.js');
+const handout='3. linguistic [lɪŋˈɡwɪstɪk]\nadj.语言的\n词组：linguistic ability(语言能力)\n4. sustainability [səsteɪnəbɪləti]\nn.可持续性\n词组：environmental sustainability(环境可持续性)';
+const printed=parseText(handout);
+assert.equal(printed[1].meaning,'n.可持续性');
+assert.match(printed[0].collocations,/linguistic ability/);
+const batches=[];
+const recoveredWords=await collectVocabulary(handout,async part=>{
+ batches.push(part);
+ if(batches.length===1)throw Object.assign(Error('truncated'),{code:'OUTPUT_LIMIT'});
+ return {words:parseText(part)};
+});
+assert.equal(batches.length,3);
+assert.deepEqual(recoveredWords,printed);
+assert.equal(sourcedWord({example:'This policy supports sustainability.'},handout).exampleSource,'generated');
+assert.equal(sourcedWord({example:'This policy supports sustainability.'},handout+'\nThis policy supports sustainability.').exampleSource,'material');
+assert.equal(normalizeWords([{...printed[1],exampleSource:'generated'}])[0].exampleSource,'generated');
+
+assert.equal(preserveInputExamples([{word:'word',example:'New example.'}],[{word:'word',example:'Original example.'}])[0].example,'Original example.');

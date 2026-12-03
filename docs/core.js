@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js?v=20261203-books3';
+import {WORD_DETAILS} from './study-data.js?v=20261203-flex';
 
 export function normalizeWords(rows){
  if(!Array.isArray(rows)||rows.length>500)throw Error('每次请导入 1–500 个单词。');
@@ -17,7 +17,7 @@ export function normalizeWords(rows){
   const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);
   const details=Object.fromEntries(Object.entries(WORD_DETAILS).map(([key,label])=>[key,field(key,key==='notes'?'助记':label)]));
   const alternatives=Array.isArray(r.alternatives)?r.alternatives.filter(v=>typeof v==='string'&&/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(v.trim())).slice(0,10):[];
-  words.push({word,kind,source,sourceIndex,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:r.exampleSource==='material-translation'?'material-translation':''});
+  words.push({word,kind,source,sourceIndex,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:['material-translation','material','generated'].includes(r.exampleSource)?r.exampleSource:''});
  }
  if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
  return words;
@@ -25,6 +25,24 @@ export function normalizeWords(rows){
 export function parseText(text){
  const clean=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
  if(clean.startsWith('[')||clean.startsWith('{')){try{const data=JSON.parse(clean);return normalizeWords(Array.isArray(data)?data:data.words);}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+ // Printed vocabulary lists often put the pronunciation and definition on different lines.
+ const blocks=clean.split(/\n(?=\s*\d+[.、)．]\s*[A-Za-z])/);
+ if(/^\s*\d+[.、)．]\s*[A-Za-z]/.test(clean)&&blocks.every(block=>!block.includes('|'))){
+  const printed=blocks.map(block=>{
+   const lines=block.trim().replace(/^\d+[.、)．]\s*/,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+   const head=lines.shift().match(/^([A-Za-z][A-Za-z '-]*?)(?:\s*\[([^\]]+)\]|\s+\/([^/]+)\/|(?=\s+(?:adj|adv|n|v|vt|vi)\.)|$)\s*(.*)$/i);
+   if(!head)return null;
+   const row={word:head[1].trim(),phonetic:head[2]||head[3]||'',meaning:''};
+   let field='meaning';
+   for(const line of [head[4],...lines].filter(Boolean)){
+    const label=line.match(/^(词组|搭配|例句翻译|例句|原句|译文|释义|助记)\s*[:：]\s*(.*)/);
+    if(label)field=({词组:'collocations',搭配:'collocations',例句翻译:'translation',例句:'example',原句:'example',译文:'translation',释义:'meaning',助记:'mnemonic'})[label[1]];
+    row[field]=[row[field],label?label[2]:line].filter(Boolean).join(' ');
+   }
+   return row;
+  });
+  if(printed.every(r=>r&&r.meaning))return normalizeWords(printed);
+ }
  const rows=[];
  for(let line of clean.split('\n')){line=line.trim().replace(/^\s*(?:[-*•]|\d+[.)、])\s*/,'').replace(/\*\*/g,'');if(!line||/^\|?\s*[-:]+\s*\|/.test(line))continue;let cells=line.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t+/);if(cells.length<2){const match=line.match(/^([a-zA-Z][a-zA-Z '\-]*?)\s*(?:[:：]|\s[-—–]\s|\s{2,})\s*(.+)$/);if(match)cells=match.slice(1);else continue;}rows.push({word:cells[0],meaning:cells[1],example:cells[2]??'',translation:cells[3]??'',notes:cells[4]??''});}return normalizeWords(rows);
 }

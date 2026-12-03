@@ -1,4 +1,4 @@
-import {spellTokens,spellingMatches,hasOriginalExample,translationUnits} from './study-data.js?v=20261203-books3';
+import {spellTokens,spellingMatches,hasOriginalExample,translationUnits} from './study-data.js?v=20261203-flex';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope, compact = true) {
@@ -8,7 +8,7 @@ export function practiceWords(words, scope, compact = true) {
  const seen=new Set(sentences.map(word=>spellTokens(word.word).join(' ')));
  for(const word of active){
   const english=word.example?.trim(),chinese=word.translation?.trim();
-  if(!hasOriginalExample(word)||!chinese||english.length>600||spellTokens(english).length<3||!/[。！？.!?]$/.test(english))continue;
+  if(word.exampleSource==='generated'||!hasOriginalExample(word)||!chinese||english.length>600||spellTokens(english).length<3||!/[。！？.!?]$/.test(english))continue;
   const key=spellTokens(english).join(' ');
   if(seen.has(key))continue;
   seen.add(key);
