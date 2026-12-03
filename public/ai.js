@@ -1,4 +1,4 @@
-import {vocabularyPrompt,readVocabularyResponse} from './vocabulary-import.js?v=20261203-adaptive';
+import {vocabularyPrompt,readVocabularyResponse} from './vocabulary-import.js?v=20261203-study';
 import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261203-fast';
 const ENDPOINT='https://api.deepseek.com/chat/completions';
 export async function reviewCatalog({decks,key,model},request=fetch){

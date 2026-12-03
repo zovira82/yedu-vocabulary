@@ -391,3 +391,15 @@ await collectVocabulary('近义词辨析\n中文\t原句\t单词\n'+Array.from({
 assert.equal(tables.length,3);
 assert.ok(tables.every(part=>part.startsWith('近义词辨析\n中文\t原句\t单词\n')));
 console.log('Adaptive import passed: 600 source entries, 25 requests, peak concurrency 3, reordered patches and table headers.');
+
+const studyInput=JSON.stringify([{id:0,entry:'transient adj. 短暂的'}]);
+const studyRequest=req({text:studyInput,mode:'study',key:'local-fixture-key'});
+const studyReply=await organize(studyRequest,async(url,options)=>{
+ const prompt=JSON.parse(options.body).messages[0].content;
+ assert.match(prompt,/mnemonic/);assert.match(prompt,/antonyms/);
+ return withPatches([{id:0,mnemonic:'联想到瞬间经过的事物',antonyms:'lasting（持久的）'}]);
+});
+assert.equal(studyReply.status,200);
+assert.equal((await studyReply.json()).words[0].antonyms,'lasting（持久的）');
+const syncedStudy=mergeLearning({decks:[{id:'study',words:[{id:'w',word:'transient',meaning:'brief',studyEnrichedFor:'current',mnemonic:'联想',contentAt:20}]}],history:[]},{decks:[{id:'study',words:[{id:'w',word:'transient',meaning:'brief',progressAt:50,reviews:2}]}],history:[]}).decks[0].words[0];
+assert.equal(syncedStudy.studyEnrichedFor,'current');assert.equal(syncedStudy.reviews,2);

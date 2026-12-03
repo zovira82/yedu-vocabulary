@@ -1,12 +1,12 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261203-adaptive';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261203-study';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261203-adaptive';
-import {materialKey,mergeMaterials} from './catalog.js?v=20261203-fast';
+import {materialKey,mergeMaterials} from './catalog.js?v=20261203-study';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261203-fast';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261203-fast';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261203-fast';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261203-fast';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261203-study';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-adaptive';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261203-study';
 import {parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261203-adaptive';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
@@ -190,7 +190,7 @@ function noteView(id){
  <div class="note-document">${noteTakeaway(deck.note)?`<aside class="note-takeaway" id="note-takeaway"><strong>一句话技巧</strong><p>${knowledgeInline(noteTakeaway(deck.note))}</p></aside>`:''}${noteHtml(deck.note||'',true,noteTitle(deck))}</div>${noteChecks(deck)}`;
  $('#noteBack').onclick=()=>goBack(()=>notebook(activeTopic,'all',analysis?'analysis':'note'));$('#editNote').onclick=()=>editNote(id);$('#renameNote').onclick=()=>editMaterial(id);$('#deleteNote').onclick=()=>deleteItem(id);$('#auditNote').onclick=()=>openKnowledgeImport(activeTopic,analysis?'analysis':'note',deck);
  if($('#undoAudit'))$('#undoAudit').onclick=()=>{const next=structuredClone(data),item=next.decks.find(item=>item.id===id);Object.assign(item,item.noteBeforeAudit,{noteAt:Date.now(),updatedAt:Date.now()});delete item.noteBeforeAudit;if(persist(next))noteView(id);};
- document.querySelectorAll('[data-section]').forEach(button=>button.onclick=()=>($('#note-section-'+button.dataset.section)||$('#note-takeaway'))?.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'start'}));
+ document.querySelectorAll('[data-section]').forEach(button=>button.onclick=()=>($('#note-section-'+button.dataset.section)||$('#note-takeaway'))?.scrollIntoView({behavior:'instant',block:'start'}));
 }
 function noteChecks(deck){
  const checks=deck.checks||[];if(!checks.length)return '';
@@ -388,7 +388,7 @@ async function openLookup(term,wordId,deckId) {
  const render=()=>{
   if(!dialog.open)return;
   body.innerHTML=`${found.word.toLowerCase()!==term.toLowerCase()?`<p class="muted">词形：${esc(found.word)}</p>`:''}<p class="lookup-origin">${found.deckTitle?esc(found.deckTitle):'DeepSeek 释义'}</p><p class="meaning">${lookupHtml(found.meaning)}</p>
-  ${hasOriginalExample(found)?`<div class="examplebox">${found.exampleSource==='generated'?'<small>AI 补例</small>':''}<p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
+  ${hasOriginalExample(found)?`<div class="examplebox"><p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
   ${detailsHtml(found)}<div class="quick-actions"><button class="primary" data-lookup-star>${found.starred?'已收藏':'加入收藏'}</button>${found.id?'<button class="secondary" data-lookup-edit>编辑词条</button><button class="text danger" data-lookup-delete>删除词条</button>':''}</div>`;
   body.querySelector('[data-lookup-star]').onclick=()=>{
    const next=structuredClone(data);let deck=next.decks.find(item=>item.id===found.deckId);
@@ -623,7 +623,7 @@ function preview(rows,page=0) {
  $('#confirmImport').hidden=!(draft.length || draftDocuments.length || notes || importTarget);
  $('#preview').innerHTML=`<div class="previewcount"><h3>检查导入资料</h3><small>${rows.length} 项${rows.some(w=>w.kind==='sentence')?` · ${rows.filter(w=>w.kind==='sentence').length} 个整句`:''}${notes?' · 含笔记':''}${draftDocuments.length?' · '+draftDocuments.length+' 条笔记 / 分析':''}</small></div>
  ${rows.length?`<div class="tablewrap"><table><thead><tr><th>单词</th><th>释义</th><th>例句</th><th></th></tr></thead><tbody>
- ${rows.slice(offset,offset+pageSize).map((word,localIndex)=>{const index=offset+localIndex;return `<tr>${['word','meaning','example'].map(field=>`<td>${field==='example'&&word.exampleSource==='generated'?'<small>AI 补例</small>':''}<input data-index="${index}" data-field="${field}" aria-label="第 ${index+1} 项 ${field}" value="${esc(word[field])}"></td>`).join('')}<td><button class="text" data-remove="${index}">移除</button></td></tr>`}).join('')}
+ ${rows.slice(offset,offset+pageSize).map((word,localIndex)=>{const index=offset+localIndex;return `<tr>${['word','meaning','example'].map(field=>`<td><input data-index="${index}" data-field="${field}" aria-label="第 ${index+1} 项 ${field}" value="${esc(word[field])}"></td>`).join('')}<td><button class="text" data-remove="${index}">移除</button></td></tr>`}).join('')}
  </tbody></table>${rows.length>pageSize?`<div class="actions"><button class="text" id="prevPreview" ${page?'':'disabled'}>上一页</button><span>${page+1} / ${Math.ceil(rows.length/pageSize)}</span><button class="text" id="nextPreview" ${offset+pageSize<rows.length?'':'disabled'}>下一页</button></div>`:''}</div>`:''}${notes?`<details class="preview-note" open><summary>预览笔记</summary>${noteHtml(notes.slice(0,50000))}</details>`:''}${draftDocuments.map(doc=>`<details class="knowledge-preview" open><summary>${doc.noteKind==='analysis'?'长难句':'笔记'} · ${esc(doc.title)}</summary>${noteHtml(doc.note)}${noteChecks(doc)}</details>`).join('')}`;
  $('#preview').querySelectorAll('input').forEach(input=>input.oninput=()=>draft[+input.dataset.index][input.dataset.field]=input.value);
  if($('#prevPreview'))$('#prevPreview').onclick=()=>preview(draft,page-1);
@@ -637,7 +637,7 @@ function status(text,error=true,scroll=true) {
  if(!scroll)return;
  requestAnimationFrame(()=>{
   const target=!error&&$('.previewcount')?$('.previewcount'):element;
-  target.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'nearest'});
+  target.scrollIntoView({behavior:'instant',block:'nearest'});
  });
 }
 
@@ -877,7 +877,7 @@ function showHint() {
  if(animating||session.revealed||session.hint)return;
  session.hint=true;
  renderReview();
- if(!reduced()) $('.hintbox')?.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:230,easing:'ease-out'});
+ if(!reduced()) $('.hintbox')?.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});
 }
 
 function highlighted(text,word) {
@@ -890,6 +890,73 @@ function detailsHtml(word) {
   const content=fields.filter(key=>word[key]).map(key=>`<div class="detail-item"><h3>${WORD_DETAILS[key]}</h3><p class="notes">${lookupHtml(word[key])}</p></div>`).join('');
   return content?`<details class="notebox" open><summary>${title}</summary>${content}</details>`:'';
  }).join('');
+}
+
+function studyExampleHtml(word){
+ if(!hasOriginalExample(word))return '';
+ return `<div class="examplebox"><span class="examplelabel">${word.exampleSource==='material-translation'?'参考译文':'例句'}</span><p>${highlighted(word.example,word.word)}</p>
+ ${word.translation?`<small>${lookupHtml(word.translation)}</small>`:''}<button class="text" id="speakExample" ${englishVoice?'':'hidden'}>朗读例句</button></div>`;
+}
+
+let loadingStudyWord=false;
+const studyFailures=new Map();
+function studyIdentity(word){return JSON.stringify([word.deckId,word.id,word.word,word.meaning]);}
+function showStudyRetry(word){
+ const box=$('#studyRetry'),failure=studyFailures.get(studyIdentity(word));
+ if(!box||!failure)return;
+ box.hidden=false;box.title=failure.message;
+ box.onclick=()=>{box.hidden=true;studyFailures.delete(studyIdentity(word));void enrichStudyWord(word);};
+}
+async function enrichStudyWord(word){
+ if(!apiKey||loadingStudyWord||!word)return;
+ const signature=JSON.stringify([word.word,word.meaning]);
+ const identity=studyIdentity(word);
+ if(word.studyEnrichedFor===signature||studyFailures.get(identity)?.until>Date.now())return;
+ if(hasOriginalExample(word)&&word.translation&&(word.mnemonic||word.roots)&&word.collocations&&(word.synonyms||word.antonyms||word.distinctions))return;
+ const context=Object.fromEntries(['word','meaning','phonetic','example','translation','exampleSource','source',...Object.keys(WORD_DETAILS)].filter(k=>word[k]).map(k=>[k,word[k]]));
+ loadingStudyWord=true;
+ try{
+  const result=await requestWords(JSON.stringify([{id:0,entry:JSON.stringify(context)}]),'study');
+  const patch=result.words[0];
+  if(!patch||(!Object.keys(WORD_DETAILS).some(k=>word[k]||patch[k])&&!patch.example&&!hasOriginalExample(word)))throw Error('这次没有返回学习资料。');
+  const next=structuredClone(data);
+  const item=next.decks.find(d=>!d.deleted&&d.id===word.deckId)?.words.find(w=>!w.deleted&&!w.suspended&&w.id===word.id);
+  if(!item||item.word!==word.word||item.meaning!==word.meaning)return;
+  for(const field of Object.keys(WORD_DETAILS)){
+   if(!item[field]&&typeof patch[field]==='string')item[field]=patch[field].trim().slice(0,3000);
+  }
+  if(!item.example&&!word.example&&patch.example&&hasOriginalExample({...item,example:patch.example,exampleStatus:''})){
+   item.example=patch.example.slice(0,3000);item.exampleStatus='';item.exampleSource=patch.exampleSource||'generated';
+  }
+  if(!item.translation&&item.example&&(!patch.example||item.example===patch.example)&&
+    (item.example===word.example||item.example===patch.example)&&patch.translation)item.translation=patch.translation.slice(0,3000);
+  item.studyEnrichedFor=signature;item.contentAt=Date.now();
+  if(!persist(next))return;
+  studyFailures.delete(identity);
+  if(session?.queue[0]?.id!==word.id||session.queue[0].deckId!==word.deckId)return;
+  if($('#studyRetry'))$('#studyRetry').hidden=true;
+  if($('#studyExample')){
+   const box=$('#studyExample'),details=$('#studyDetails');
+   const open=new Map([...details.querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
+   if(item.example!==word.example||item.translation!==word.translation){
+    box.innerHTML=studyExampleHtml(item);if($('#speakExample'))$('#speakExample').onclick=()=>speak(item.example);
+   }
+   details.innerHTML=detailsHtml(item);
+   details.querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(open.has(key))d.open=open.get(key);});
+  }else if($('#hintText')&&hasOriginalExample(item))$('#hintText').innerHTML=highlighted(item.example,item.word);
+ }catch(error){
+  studyFailures.set(identity,{until:Date.now()+60000,message:error.message});
+  if(session?.queue[0]?.id===word.id&&session.queue[0].deckId===word.deckId)showStudyRetry(word);
+ }
+ finally{
+  loadingStudyWord=false;
+  // A fast learner may already be several cards ahead. Only fetch the card now on screen.
+  const latest=session?.queue[0];
+  if(latest&&$('.wordstage')&&(latest.id!==word.id||latest.deckId!==word.deckId)){
+   const saved=activeDecks().find(d=>d.id===latest.deckId)?.words.find(w=>w.id===latest.id&&!w.deleted&&!w.suspended);
+   if(saved)void enrichStudyWord({...latest,...saved});
+  }
+ }
 }
 
 function renderReview() {
@@ -916,10 +983,9 @@ function renderReview() {
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>本题释义</strong></div><p class="meaning">${lookupHtml(word.meaning)}</p>
- ${hasOriginalExample(word)?`<div class="examplebox"><span class="examplelabel">${word.exampleSource==='generated'?'AI 补例':word.exampleSource==='material-translation'?'材料中的参考译文':'导入原句'}</span><p>${highlighted(word.example,word.word)}</p>
- ${word.translation?`<small>${lookupHtml(word.translation)}</small>`:''}<button class="text" id="speakExample" ${englishVoice?'':'hidden'}>朗读例句</button></div>`:''}
- ${detailsHtml(word)}<div class="sourcecaption">${esc(word.deckTitle)}${word.ai?' · 含 AI 补充':''}</div></div>`
- :current.hint?`<div class="hintbox">${hasOriginalExample(word)?(word.exampleSource==='generated'?'<small>AI 补例</small> ':'')+highlighted(word.example,word.word):'暂无例句提示'}<button class="text" id="showAll">查看释义</button></div>`
+ <div id="studyExample">${studyExampleHtml(word)}</div><div id="studyDetails">${detailsHtml(word)}</div>
+ <button class="text" id="studyRetry" hidden>重试补充资料</button><div class="sourcecaption">${esc(word.deckTitle)}</div></div>`
+ :current.hint?`<div class="hintbox"><span id="hintText">${hasOriginalExample(word)?highlighted(word.example,word.word):'暂无例句提示'}</span><button class="text" id="showAll">查看释义</button></div>`
  :'<button class="recallprompt" id="hint">回想释义<span>查看例句提示</span></button>'}</div>
  <div class="studycontrols">${shown?`<div class="feedback study-feedback"><button class="text" id="easy">标记为太简单</button>
  <button class="text" id="correct">${current.grade==='good'?'改为不认识':'改为认识'}</button></div><button class="nextword" id="nextWord">下一个</button>`
@@ -949,6 +1015,8 @@ function renderReview() {
   if($('#hint')) $('#hint').onclick=showHint;
   if($('#showAll')) $('#showAll').onclick=()=>reveal('again');
  }
+ showStudyRetry(word);
+ void enrichStudyWord(word);
 }
 
 function reveal(grade) {
@@ -956,10 +1024,10 @@ function reveal(grade) {
  session.grade=grade;
  session.revealed=true;
  renderReview();
- if(!reduced()) $('.answer')?.animate([{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,easing:'ease-out'});
+ if(!reduced()) $('.answer')?.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});
 }
 
-function reduced(){return true;}
+function reduced(){return matchMedia('(prefers-reduced-motion: reduce)').matches||typeof Element.prototype.animate!=='function';}
 
 async function nextWord() {
  if(animating||!session)return;
@@ -983,13 +1051,13 @@ async function nextWord() {
   next.history.push({id:crypto.randomUUID(),date:today(),wordId:word.id,grade:current.grade,hinted:current.hint,completed:finished&&!skipped});
   if(!persist(next))return;
   const stage=$('.wordstage');
-  if(stage&&!reduced()) await stage.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-26px)'}],{duration:130,easing:'ease-in'}).finished.catch(()=>{});
+  if(stage&&!reduced()) await stage.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-12px)'}],{duration:100,easing:'ease-in'}).finished.catch(()=>{});
   if(session!==current)return;
   const nextWord={...word,...item,sessionSuccess:current.manual?progress.sessionSuccess:item.sessionSuccess};
   advanceQueue(current,nextWord,finished,skipped);
   current.revealed=false;current.hint=false;
   renderReview();
-  if(!reduced()) $('.wordstage')?.animate([{opacity:0,transform:'translateX(26px)'},{opacity:1,transform:'translateX(0)'}],{duration:210,easing:'ease-out'});
+  if(!reduced()) $('.wordstage')?.animate([{opacity:0,transform:'translateX(14px)'},{opacity:1,transform:'translateX(0)'}],{duration:160,easing:'ease-out'});
  }finally{animating=false;}
 }
 
