@@ -404,7 +404,7 @@ async function openLookup(term,wordId,deckId) {
  const dialog=document.createElement('dialog');dialog.className='lookup-dialog';
  dialog.innerHTML=`<div class="dialoghead"><div class="lookup-title"><h2>${esc(term)}</h2><button class="speak" data-pronounce aria-label="朗读单词" title="词典发音">${speakerIcon}</button></div><button class="icon" aria-label="关闭释义">×</button></div><div class="lookup-body" aria-live="polite"></div>`;
  document.body.append(dialog);dialog.querySelector('.icon').onclick=()=>dialog.close();dialog.onclose=()=>{stopPronunciation();dialog.remove();};showAppDialog(dialog);
- dialog.querySelector('[data-pronounce]').onclick=e=>speak(term,e.currentTarget,found?.kind!=='sentence');
+ dialog.querySelector('[data-pronounce]').onclick=()=>speak(term,found?.kind!=='sentence');
  const body=dialog.querySelector('.lookup-body');
  const render=()=>{
   if(!dialog.open)return;
@@ -968,7 +968,7 @@ async function enrichStudyWord(word){
    const box=$('#studyExample'),details=$('#studyDetails');
    const open=new Map([...details.querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
    if(item.example!==word.example||item.translation!==word.translation){
-    box.innerHTML=studyExampleHtml(item);if($('#speakExample'))$('#speakExample').onclick=e=>speak(item.example,e.currentTarget,false);
+    box.innerHTML=studyExampleHtml(item);if($('#speakExample'))$('#speakExample').onclick=()=>speak(item.example,false);
    }
    details.innerHTML=detailsHtml(item);
    details.querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(open.has(key))d.open=open.get(key);});
@@ -1024,11 +1024,8 @@ function renderReview(newCard=false) {
  :`<div class="recognition"><button class="unknown" id="unknown">${current.hint?'没想起来':'不认识'}</button><button class="known" id="known">${current.hint?'想起来了':'我认识'}</button></div>`}</div>
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
- $('#speakWord').onclick=e=>speak(word.word,e.currentTarget,true);
- if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,$('#speakWord'),true,true);
- else if(playback?.button.id==='speakWord'){
-  playback.button=$('#speakWord');playback.button.classList.add('is-speaking');
- }
+ $('#speakWord').onclick=()=>speak(word.word,true);
+ if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,true,true);
  $('#easy').onclick=()=>{current.grade='easy';nextWord();};
  $('#favorite').onclick=()=>{
   const next=structuredClone(data);
@@ -1055,7 +1052,7 @@ function renderReview(newCard=false) {
  if(shown){
   $('#nextWord').onclick=nextWord;
   $('#correct').onclick=()=>{current.grade=current.grade==='good'?'again':'good';current.hint=false;renderReview();};
-  if($('#speakExample')) $('#speakExample').onclick=e=>speak(word.example,e.currentTarget,false);
+  if($('#speakExample')) $('#speakExample').onclick=()=>speak(word.example,false);
  }else{
   $('#unknown').onclick=()=>reveal('again'); $('#known').onclick=()=>reveal(current.hint?'hard':'good');
   if($('#hint')) $('#hint').onclick=showHint;
@@ -1280,17 +1277,15 @@ function stopPronunciation(){
  const current=playback;if(!current)return;
  playback=null;
  clearTimeout(current.timer);
- current.button.classList.remove('is-speaking');
  if(current.audio){
   current.audio.onended=current.audio.onerror=current.audio.onplaying=null;
   current.audio.pause();current.audio.removeAttribute('src');current.audio.load();
  }
  if(current.utterance)window.speechSynthesis?.cancel();
 }
-function speak(text,button,dictionary,automatic=false){
+function speak(text,dictionary,automatic=false){
  stopPronunciation();
- const current={button};playback=current;
- button.classList.add('is-speaking');
+ const current={};playback=current;
  const finish=message=>{
   if(playback!==current)return;
   stopPronunciation();if(message)toast(message);
