@@ -10,6 +10,14 @@ import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './a
 import {meaningLines,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261206-senses';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
+const autoVoiceKey='yedu-auto-pronunciation';
+let autoVoice=true;
+try{autoVoice=localStorage.getItem(autoVoiceKey)!=='off';}catch{}
+function setAutoVoice(enabled){
+ autoVoice=enabled;
+ try{localStorage.setItem(autoVoiceKey,enabled?'on':'off');}catch{toast('已在本次学习中生效，浏览器未能保存设置。');}
+ if(!enabled)stopPronunciation();
+}
 let englishVoice=null;
 function updateVoice(){
  const voices=window.speechSynthesis?.getVoices().filter(v=>/^en(?:[-_]|$)/i.test(v.lang))||[];
@@ -881,7 +889,7 @@ function startStudy(deckId, mode = 'new', startId) {
  const reviewTotal=queue.filter(word=>word.reviewsAtStart).length;
  session={queue,checkpoint:[],initial:queue.length,done:0,newDone:0,reviewDone:0,reviewTotal,
    start:Date.now(),revealed:false,grade:null,hint:false,manual,deckId,origin:view};
- view='review'; nav(); renderReview();
+ view='review'; nav(); renderReview(true);
 }
 
 function exitReview() {
@@ -979,12 +987,12 @@ async function enrichStudyWord(word){
  }
 }
 
-function renderReview() {
- stopPronunciation();
+function renderReview(newCard=false) {
+ if(newCard===true)stopPronunciation();
  const current=session;
  current.queue=current.queue.filter(queued=>activeDecks().some(deck=>deck.id===queued.deckId&&deck.words.some(word=>word.id===queued.id&&!word.deleted&&!word.suspended)));
  const queued=current.queue[0];
- if(!queued||hasCheckpoint(current)){complete();return;}
+ if(!queued||hasCheckpoint(current)){stopPronunciation();complete();return;}
  const saved=activeDecks().find(deck=>deck.id===queued.deckId)?.words.find(word=>word.id===queued.id&&!word.deleted);
  const word={...queued,...saved};
  const shown=current.revealed;
@@ -1000,7 +1008,8 @@ function renderReview() {
  <div>学习时间<strong id="studyTime">${Math.floor((Date.now()-current.start)/60000)}<small> min</small></strong></div></div>`}
  <div class="wordstage"><div class="wordcenter">
  <h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
- <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button></div>
+ <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button>
+ <label class="auto-voice"><input id="cardAutoVoice" type="checkbox" ${autoVoice?'checked':''}>自动发音</label></div>
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>释义</strong></div><div id="studyMeanings">${meaningsHtml(word)}</div>
@@ -1014,6 +1023,14 @@ function renderReview() {
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
  $('#speakWord').onclick=e=>speak(word.word,e.currentTarget,true);
+ $('#cardAutoVoice').onchange=e=>{
+  setAutoVoice(e.target.checked);
+  if(autoVoice)speak(word.word,$('#speakWord'),true);
+ };
+ if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,$('#speakWord'),true,true);
+ else if(playback?.button.id==='speakWord'){
+  playback.button=$('#speakWord');playback.button.classList.add('is-speaking');
+ }
  $('#easy').onclick=()=>{current.grade='easy';nextWord();};
  $('#favorite').onclick=()=>{
   const next=structuredClone(data);
@@ -1078,7 +1095,7 @@ async function nextWord() {
   const nextWord={...word,...item,sessionSuccess:current.manual?progress.sessionSuccess:item.sessionSuccess};
   advanceQueue(current,nextWord,finished,skipped);
   current.revealed=false;current.hint=false;
-  renderReview();
+  renderReview(true);
   if(!reduced()) $('.wordstage')?.animate([{opacity:0,transform:'translateX(14px)'},{opacity:1,transform:'translateX(0)'}],{duration:160,easing:'ease-out'});
  }finally{animating=false;}
 }
@@ -1093,7 +1110,7 @@ function complete() {
  <div class="studycontrols"><button class="nextword" id="finish">${more?'继续学习':'完成'}</button></div></section>`;
  $('#exitStudy').onclick=exitReview;
  document.querySelectorAll('[data-recall]').forEach(button=>button.onclick=()=>{const shown=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!shown));button.setAttribute('aria-label',shown?'显示释义':'隐藏释义');button.querySelector('span').setAttribute('aria-hidden',String(shown));});
- $('#finish').onclick=()=>{if(more){current.checkpoint=[];renderReview();}else exitReview();};
+ $('#finish').onclick=()=>{if(more){current.checkpoint=[];renderReview(true);}else exitReview();};
 }
 
 function syncPracticeViewport(){
@@ -1250,7 +1267,7 @@ function renderDictation(){
 }
 
 
-let playback=null;
+let playback=null,dictionaryAudio=null;
 function stopPronunciation(){
  const current=playback;if(!current)return;
  playback=null;
@@ -1262,7 +1279,7 @@ function stopPronunciation(){
  }
  if(current.utterance)window.speechSynthesis?.cancel();
 }
-function speak(text,button,dictionary){
+function speak(text,button,dictionary,automatic=false){
  stopPronunciation();
  const current={button};playback=current;
  button.classList.add('is-speaking');
@@ -1280,7 +1297,7 @@ function speak(text,button,dictionary){
   window.speechSynthesis.speak(utterance);
  };
  if(!dictionary){systemVoice();return;}
- const audio=new Audio();current.audio=audio;
+ const audio=dictionaryAudio??=new Audio();current.audio=audio;
  const fallback=()=>{
   if(playback!==current||!current.audio)return;
   clearTimeout(current.timer);current.audio=null;
@@ -1293,15 +1310,20 @@ function speak(text,button,dictionary){
  audio.onerror=fallback;
  audio.src='https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(text.trim());
  current.timer=setTimeout(fallback,6500);
- audio.play().catch(fallback);
+ audio.play().catch(error=>{
+  if(playback!==current)return;
+  if(automatic&&error.name==='NotAllowedError'){finish();return;}
+  fallback();
+ });
 }
 window.addEventListener('pagehide',stopPronunciation);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPronunciation();});
 document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
 setInterval(()=>{if($('#studyTime')&&session)$('#studyTime').innerHTML=`${Math.floor((Date.now()-session.start)/60000)}<small> min</small>`;},15000);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{session=null;({home,library,favorites,notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.view]();});$('.brand').onclick=e=>{e.preventDefault();session=null;home();};
-document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){$('#settingsAutoVoice').checked=autoVoice;syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
 $('#settings').onclick=openSettings;
+$('#settingsAutoVoice').onchange=e=>setAutoVoice(e.target.checked);
 $('#saveSettings').onclick=()=>{const next={key:$('#apiKey').value.trim(),model:$('#model').value.trim()||'deepseek-flash'};try{saveApiSettings(localStorage,next);apiKey=next.key;model=next.model;$('#apiKey').value='';$('#settingsDialog').close();toast(apiKey?'设置已保存':'API Key 已清除');}catch{$('#settingsStatus').textContent='浏览器保存失败，请检查浏览器存储设置后重试。';}};
 $('#clearApiKey').onclick=()=>{try{saveApiSettings(localStorage,{key:'',model});apiKey='';$('#apiKey').value='';$('#settingsStatus').textContent='API Key 已清除';}catch{$('#settingsStatus').textContent='清除失败，请重试。';}};
 $('#backup').onclick=()=>{let content=JSON.stringify({...data,version:1},null,2),damaged=false;try{const raw=localStorage.getItem(KEY);if(raw){try{mergeLearning(JSON.parse(raw),{decks:[],history:[]});}catch{content=raw;damaged=true;}}}catch{toast('无法读取浏览器存储，将导出当前页面中的数据。');}const blob=new Blob([content],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`页词${damaged?'故障原始数据':'备份'}-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
