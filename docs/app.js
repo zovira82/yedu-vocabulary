@@ -11,8 +11,12 @@ import {meaningLines,additionalMeanings,parseNumberedList,parseText,normalizeWor
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 let englishVoice=null;
-function updateVoice(){englishVoice=window.speechSynthesis?.getVoices().find(v=>/^en(?:[-_]|$)/i.test(v.lang))||null;document.querySelectorAll('.speak,#speakExample').forEach(b=>b.hidden=!englishVoice);}
-if('speechSynthesis' in window){updateVoice();speechSynthesis.addEventListener('voiceschanged',updateVoice);}
+function updateVoice(){
+ const voices=window.speechSynthesis?.getVoices().filter(v=>/^en(?:[-_]|$)/i.test(v.lang))||[];
+ englishVoice=voices.find(v=>/natural|enhanced|premium/i.test(v.name))||voices.find(v=>/^en-US$/i.test(v.lang))||voices[0]||null;
+ if($('#speakExample'))$('#speakExample').hidden=!englishVoice;
+}
+if(window.speechSynthesis){updateVoice();speechSynthesis.addEventListener('voiceschanged',updateVoice);}
 const KEY='yedu-v1';let data={decks:[],history:[]},apiKey='',model='deepseek-flash',view='home',activeTopic='reading',dictation=null,draft=[],session=null,animating=false;
 let restoringRoute=false,renderedRoute=null;
 const initialRoute=history.state?.yedu?history.state.route:{page:'home'};
@@ -79,7 +83,7 @@ function activeDecks(){return data.decks.filter(deck=>!deck.deleted);}
 function allWords(includeSentences=false){return activeDecks().flatMap(d=>d.words.filter(w=>!w.deleted).filter(w=>includeSentences||w.kind!=='sentence').map(w=>({...w,deckId:d.id,deckTitle:d.title,topic:topicOf(d)})));}
 function today(){return new Date().toLocaleDateString('sv-SE');}
 function dueWords(){return studyWords(allWords(),'due');}
-function nav(){document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=activeDecks().filter(deck=>!isNotebook(deck)).length;document.body.classList.toggle('studying',view==='review');document.body.classList.toggle('dictating',view==='dictation');syncPracticeViewport();$('#main').classList.toggle('home-page',view==='home');}
+function nav(){stopPronunciation();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=activeDecks().filter(deck=>!isNotebook(deck)).length;document.body.classList.toggle('studying',view==='review');document.body.classList.toggle('dictating',view==='dictation');syncPracticeViewport();$('#main').classList.toggle('home-page',view==='home');}
 function card(deck) {
  const topic=topicOf(deck),count=deck.words.filter(w=>!w.deleted).filter(w=>w.kind!=='sentence').length,sentences=deck.words.filter(w=>!w.deleted).filter(w=>w.kind==='sentence').length;
  const title=deck.title;
@@ -388,9 +392,11 @@ async function openLookup(term,wordId,deckId) {
  let found=pool.find(word=>word.id===wordId&&word.deckId===deckId) || pool.find(word=>word.word.toLowerCase()===term.toLowerCase()&&word.deckId===history.state?.route?.id);
  for(const candidate of candidates)if(!found)found=pool.find(word=>word.word.toLowerCase()===candidate);
  found ||= lookupCache.get(term.toLowerCase());
+ stopPronunciation();
  const dialog=document.createElement('dialog');dialog.className='lookup-dialog';
- dialog.innerHTML=`<div class="dialoghead"><h2>${esc(term)}</h2><button class="icon" aria-label="关闭释义">×</button></div><div class="lookup-body" aria-live="polite"></div>`;
- document.body.append(dialog);dialog.querySelector('.icon').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();showAppDialog(dialog);
+ dialog.innerHTML=`<div class="dialoghead"><div class="lookup-title"><h2>${esc(term)}</h2><button class="speak" data-pronounce aria-label="朗读单词" title="词典发音">${speakerIcon}</button></div><button class="icon" aria-label="关闭释义">×</button></div><div class="lookup-body" aria-live="polite"></div>`;
+ document.body.append(dialog);dialog.querySelector('.icon').onclick=()=>dialog.close();dialog.onclose=()=>{stopPronunciation();dialog.remove();};showAppDialog(dialog);
+ dialog.querySelector('[data-pronounce]').onclick=e=>speak(term,e.currentTarget,found?.kind!=='sentence');
  const body=dialog.querySelector('.lookup-body');
  const render=()=>{
   if(!dialog.open)return;
@@ -879,6 +885,7 @@ function startStudy(deckId, mode = 'new', startId) {
 }
 
 function exitReview() {
+ stopPronunciation();
  const deckId=session?.deckId;
  session=null;
  goBack(()=>deckId?deckView(deckId):home());
@@ -952,7 +959,7 @@ async function enrichStudyWord(word){
    const box=$('#studyExample'),details=$('#studyDetails');
    const open=new Map([...details.querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
    if(item.example!==word.example||item.translation!==word.translation){
-    box.innerHTML=studyExampleHtml(item);if($('#speakExample'))$('#speakExample').onclick=()=>speak(item.example);
+    box.innerHTML=studyExampleHtml(item);if($('#speakExample'))$('#speakExample').onclick=e=>speak(item.example,e.currentTarget,false);
    }
    details.innerHTML=detailsHtml(item);
    details.querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(open.has(key))d.open=open.get(key);});
@@ -973,6 +980,7 @@ async function enrichStudyWord(word){
 }
 
 function renderReview() {
+ stopPronunciation();
  const current=session;
  current.queue=current.queue.filter(queued=>activeDecks().some(deck=>deck.id===queued.deckId&&deck.words.some(word=>word.id===queued.id&&!word.deleted&&!word.suspended)));
  const queued=current.queue[0];
@@ -992,7 +1000,7 @@ function renderReview() {
  <div>学习时间<strong id="studyTime">${Math.floor((Date.now()-current.start)/60000)}<small> min</small></strong></div></div>`}
  <div class="wordstage"><div class="wordcenter">
  <h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
- <button class="speak" id="speakWord" aria-label="朗读单词" ${englishVoice?'':'hidden'}>${speakerIcon}</button></div>
+ <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button></div>
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>释义</strong></div><div id="studyMeanings">${meaningsHtml(word)}</div>
@@ -1005,7 +1013,7 @@ function renderReview() {
  :`<div class="recognition"><button class="unknown" id="unknown">${current.hint?'没想起来':'不认识'}</button><button class="known" id="known">${current.hint?'想起来了':'我认识'}</button></div>`}</div>
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
- $('#speakWord').onclick=()=>speak(word.word);
+ $('#speakWord').onclick=e=>speak(word.word,e.currentTarget,true);
  $('#easy').onclick=()=>{current.grade='easy';nextWord();};
  $('#favorite').onclick=()=>{
   const next=structuredClone(data);
@@ -1022,7 +1030,7 @@ function renderReview() {
  if(shown){
   $('#nextWord').onclick=nextWord;
   $('#correct').onclick=()=>{current.grade=current.grade==='good'?'again':'good';current.hint=false;renderReview();};
-  if($('#speakExample')) $('#speakExample').onclick=()=>speak(word.example);
+  if($('#speakExample')) $('#speakExample').onclick=e=>speak(word.example,e.currentTarget,false);
  }else{
   $('#unknown').onclick=()=>reveal('again'); $('#known').onclick=()=>reveal(current.hint?'hard':'good');
   if($('#hint')) $('#hint').onclick=showHint;
@@ -1043,6 +1051,7 @@ function reveal(grade) {
 function reduced(){return matchMedia('(prefers-reduced-motion: reduce)').matches||typeof Element.prototype.animate!=='function';}
 
 async function nextWord() {
+ stopPronunciation();
  if(animating||!session)return;
  animating=true;
  const current=session,word=current.queue[0];
@@ -1241,12 +1250,53 @@ function renderDictation(){
 }
 
 
-function speak(text){
- if(!englishVoice){toast('此设备没有可用的英语语音');return;}
- speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(text);u.voice=englishVoice;u.lang=englishVoice.lang;u.rate=.88;
- const b=$('#speakWord');u.onstart=()=>b?.classList.add('is-speaking');u.onend=()=>b?.classList.remove('is-speaking');u.onerror=()=>{b?.classList.remove('is-speaking');toast('朗读失败，请检查系统英语语音');};speechSynthesis.speak(u);
+let playback=null;
+function stopPronunciation(){
+ const current=playback;if(!current)return;
+ playback=null;
+ clearTimeout(current.timer);
+ current.button.classList.remove('is-speaking');
+ if(current.audio){
+  current.audio.onended=current.audio.onerror=current.audio.onplaying=null;
+  current.audio.pause();current.audio.removeAttribute('src');current.audio.load();
+ }
+ if(current.utterance)window.speechSynthesis?.cancel();
 }
+function speak(text,button,dictionary){
+ stopPronunciation();
+ const current={button};playback=current;
+ button.classList.add('is-speaking');
+ const finish=message=>{
+  if(playback!==current)return;
+  stopPronunciation();if(message)toast(message);
+ };
+ const systemVoice=()=>{
+  if(playback!==current)return;
+  if(!englishVoice){finish(dictionary?'词典音频暂时无法播放，请稍后再试。':'此设备没有可用的英语语音。');return;}
+  const utterance=new SpeechSynthesisUtterance(text);
+  current.utterance=utterance;
+  utterance.voice=englishVoice;utterance.lang=englishVoice.lang;utterance.rate=.94;
+  utterance.onend=()=>finish();utterance.onerror=()=>finish('发音未能播放，请再试一次。');
+  window.speechSynthesis.speak(utterance);
+ };
+ if(!dictionary){systemVoice();return;}
+ const audio=new Audio();current.audio=audio;
+ const fallback=()=>{
+  if(playback!==current||!current.audio)return;
+  clearTimeout(current.timer);current.audio=null;
+  audio.onended=audio.onerror=audio.onplaying=null;
+  audio.pause();audio.removeAttribute('src');audio.load();
+  systemVoice();
+ };
+ audio.onplaying=()=>clearTimeout(current.timer);
+ audio.onended=()=>finish();
+ audio.onerror=fallback;
+ audio.src='https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(text.trim());
+ current.timer=setTimeout(fallback,6500);
+ audio.play().catch(fallback);
+}
+window.addEventListener('pagehide',stopPronunciation);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPronunciation();});
 document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
 setInterval(()=>{if($('#studyTime')&&session)$('#studyTime').innerHTML=`${Math.floor((Date.now()-session.start)/60000)}<small> min</small>`;},15000);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{session=null;({home,library,favorites,notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.view]();});$('.brand').onclick=e=>{e.preventDefault();session=null;home();};

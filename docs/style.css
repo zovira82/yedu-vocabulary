@@ -89,3 +89,5 @@ html:has(body.dictating){overflow:hidden;height:100%}body.dictating{overflow:hid
 .chapter-index{border-bottom:1px solid var(--line)}.chapter-index summary{cursor:pointer;font-size:12px;color:var(--muted);padding:3px 10px 8px}.chapter-index details button{font-size:12px;min-height:34px;padding-left:18px}.book-toc{max-height:75dvh;overflow:auto}
 
 .extra-senses{margin:8px 0 14px;line-height:1.6}.extra-senses>small{display:block;color:var(--muted);margin-bottom:3px}.sense-line+.sense-line{margin-top:3px}
+
+.lookup-title{display:flex;align-items:center;gap:10px;min-width:0}.lookup-title h2{min-width:0}
