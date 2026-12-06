@@ -93,3 +93,7 @@ html:has(body.dictating){overflow:hidden;height:100%}body.dictating{overflow:hid
 .lookup-title{display:flex;align-items:center;gap:10px;min-width:0}.lookup-title h2{min-width:0}
 
 label.auto-voice{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:36px;color:var(--muted);line-height:1.4;font-family:inherit;font-size:13px;cursor:pointer;white-space:nowrap}label.auto-voice input{margin:0;padding:0;width:15px;height:15px;accent-color:var(--green)}
+
+.study-menu>summary{display:grid;place-items:center;width:36px;height:36px;padding:0;font-size:24px;line-height:1;cursor:pointer}
+.study-menu>div{width:136px}.study-menu button{min-height:44px}
+#studySettingsDialog{max-width:360px}#studySettingsDialog .auto-voice{margin-top:12px;min-height:44px}

@@ -435,6 +435,7 @@ async function openLookup(term,wordId,deckId) {
  else{body.innerHTML='<p class="muted">词库中没有这个词。连接 DeepSeek 后可查询释义。</p><button class="secondary" data-lookup-settings>设置 DeepSeek</button>';body.querySelector('button').onclick=openSettings;}
 }
 document.addEventListener('click',event=>{
+ const studyMenu=$('#studyMenu[open]');if(studyMenu&&!studyMenu.contains(event.target))studyMenu.open=false;
  const importing=event.target.closest('[data-import-kind]');
  if(importing){
   const menu=importing.closest('details');if(menu)menu.open=false;
@@ -1000,7 +1001,8 @@ function renderReview(newCard=false) {
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button>
  <span class="reviewtitle">${esc(word.deckTitle)} · ${current.done}/${current.initial}</span>
  <div class="reviewtools"><button class="tool" id="favorite" aria-label="${word.starred?'取消收藏':'收藏单词'}" aria-pressed="${!!word.starred}">${word.starred?'★':'☆'}</button>
- <button class="tool" id="editCurrent" aria-label="编辑单词">⋯</button></div></div>
+ <details class="deck-more study-menu" id="studyMenu"><summary aria-label="更多操作">⋯</summary>
+ <div><button id="editCurrent">编辑单词</button><button id="openStudySettings">背词设置</button></div></details></div></div>
  <div class="progressline"><span style="width:${current.done/current.initial*100}%"></span></div>
  ${shown?'':`<div class="sessionstats">
  <div>本轮复习<strong>${current.reviewDone} / ${current.reviewTotal}</strong></div>
@@ -1009,7 +1011,7 @@ function renderReview(newCard=false) {
  <div class="wordstage"><div class="wordcenter">
  <h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
  <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button>
- <label class="auto-voice"><input id="cardAutoVoice" type="checkbox" ${autoVoice?'checked':''}>自动发音</label></div>
+ </div>
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>释义</strong></div><div id="studyMeanings">${meaningsHtml(word)}</div>
@@ -1023,10 +1025,6 @@ function renderReview(newCard=false) {
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
  $('#speakWord').onclick=e=>speak(word.word,e.currentTarget,true);
- $('#cardAutoVoice').onchange=e=>{
-  setAutoVoice(e.target.checked);
-  if(autoVoice)speak(word.word,$('#speakWord'),true);
- };
  if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,$('#speakWord'),true,true);
  else if(playback?.button.id==='speakWord'){
   playback.button=$('#speakWord');playback.button.classList.add('is-speaking');
@@ -1043,7 +1041,17 @@ function renderReview(newCard=false) {
    button.setAttribute('aria-label',item.starred?'取消收藏':'收藏单词');
   }
  };
- $('#editCurrent').onclick=()=>editWord(word.deckId,word.id,renderReview);
+ const menu=$('#studyMenu'),trigger=menu.querySelector('summary');
+ function closeMenu(){menu.open=false;trigger.focus();}
+ menu.onkeydown=e=>{
+  if(e.key==='Escape'&&menu.open){e.preventDefault();e.stopPropagation();closeMenu();}
+ };
+ $('#editCurrent').onclick=()=>{closeMenu();editWord(word.deckId,word.id,renderReview);};
+ $('#openStudySettings').onclick=()=>{
+  closeMenu();
+  $('#studyAutoVoice').checked=autoVoice;
+  showAppDialog($('#studySettingsDialog'));
+ };
  if(shown){
   $('#nextWord').onclick=nextWord;
   $('#correct').onclick=()=>{current.grade=current.grade==='good'?'again':'good';current.hint=false;renderReview();};
@@ -1318,12 +1326,12 @@ function speak(text,button,dictionary,automatic=false){
 }
 window.addEventListener('pagehide',stopPronunciation);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPronunciation();});
-document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
+document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||$('#studyMenu[open]')||e.target.closest('#studyMenu')||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
 setInterval(()=>{if($('#studyTime')&&session)$('#studyTime').innerHTML=`${Math.floor((Date.now()-session.start)/60000)}<small> min</small>`;},15000);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{session=null;({home,library,favorites,notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.view]();});$('.brand').onclick=e=>{e.preventDefault();session=null;home();};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){$('#settingsAutoVoice').checked=autoVoice;syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
 $('#settings').onclick=openSettings;
-$('#settingsAutoVoice').onchange=e=>setAutoVoice(e.target.checked);
+$('#settingsAutoVoice').onchange=$('#studyAutoVoice').onchange=e=>setAutoVoice(e.target.checked);
 $('#saveSettings').onclick=()=>{const next={key:$('#apiKey').value.trim(),model:$('#model').value.trim()||'deepseek-flash'};try{saveApiSettings(localStorage,next);apiKey=next.key;model=next.model;$('#apiKey').value='';$('#settingsDialog').close();toast(apiKey?'设置已保存':'API Key 已清除');}catch{$('#settingsStatus').textContent='浏览器保存失败，请检查浏览器存储设置后重试。';}};
 $('#clearApiKey').onclick=()=>{try{saveApiSettings(localStorage,{key:'',model});apiKey='';$('#apiKey').value='';$('#settingsStatus').textContent='API Key 已清除';}catch{$('#settingsStatus').textContent='清除失败，请重试。';}};
 $('#backup').onclick=()=>{let content=JSON.stringify({...data,version:1},null,2),damaged=false;try{const raw=localStorage.getItem(KEY);if(raw){try{mergeLearning(JSON.parse(raw),{decks:[],history:[]});}catch{content=raw;damaged=true;}}}catch{toast('无法读取浏览器存储，将导出当前页面中的数据。');}const blob=new Blob([content],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`页词${damaged?'故障原始数据':'备份'}-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
