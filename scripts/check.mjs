@@ -403,3 +403,12 @@ assert.equal(studyReply.status,200);
 assert.equal((await studyReply.json()).words[0].antonyms,'lasting（持久的）');
 const syncedStudy=mergeLearning({decks:[{id:'study',words:[{id:'w',word:'transient',meaning:'brief',studyEnrichedFor:'current',mnemonic:'联想',contentAt:20}]}],history:[]},{decks:[{id:'study',words:[{id:'w',word:'transient',meaning:'brief',progressAt:50,reviews:2}]}],history:[]}).decks[0].words[0];
 assert.equal(syncedStudy.studyEnrichedFor,'current');assert.equal(syncedStudy.reviews,2);
+
+const charge=parseText('charge | n. 费用\ncharge | v. 指控\ncharge | v. 充电\ncharge | v. 指控');
+assert.equal(charge.length,1);assert.equal(charge[0].meaning,'n. 费用');assert.equal(charge[0].otherMeanings,'v. 指控；v. 充电');
+const tabular=parseText('| 单词 | 释义一 | 释义二 | 例句 |\n| -- | -- | -- | -- |\n| issue | n. 问题 | v. 发布 | They issue a statement. |')[0];
+assert.equal(tabular.meaning,'n. 问题');assert.equal(tabular.otherMeanings,'v. 发布');assert.equal(tabular.example,'They issue a statement.');
+const multiplePos=parseText('1. charge [tʃɑːdʒ] n. 费用\n词组：free of charge\nv. 指控')[0];
+assert.equal(multiplePos.meaning,'n. 费用；v. 指控');assert.equal(multiplePos.collocations,'free of charge');
+assert.equal(preserveInputExamples([{word:'charge',meaning:'n. 费用'}],charge)[0].otherMeanings,'v. 指控；v. 充电');
+console.log('Multi-sense imports, Markdown columns, original senses and part-of-speech lines passed');

@@ -87,3 +87,5 @@ html:has(body.dictating){overflow:hidden;height:100%}body.dictating{overflow:hid
 @media(max-width:650px){.book-layout{display:block}.book-toc{position:static;width:auto;margin-bottom:12px}.book-tools input,.book-tools select{font-size:16px}.book-tools select{max-width:28%}.book-shelf{display:block}.book-paper .book-entry{padding:12px 0}}
 
 .chapter-index{border-bottom:1px solid var(--line)}.chapter-index summary{cursor:pointer;font-size:12px;color:var(--muted);padding:3px 10px 8px}.chapter-index details button{font-size:12px;min-height:34px;padding-left:18px}.book-toc{max-height:75dvh;overflow:auto}
+
+.extra-senses{margin:8px 0 14px;line-height:1.6}.extra-senses>small{display:block;color:var(--muted);margin-bottom:3px}.sense-line+.sense-line{margin-top:3px}

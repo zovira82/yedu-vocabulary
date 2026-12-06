@@ -16,6 +16,7 @@ export const PARTS = {
 };
 
 export const WORD_DETAILS = {
+  otherMeanings: '其他释义',
   roots: '词根词缀',
   mnemonic: '谐音与联想',
   forms: '词性与词形',
@@ -53,7 +54,7 @@ meaning 只写与当前语境对应的一条中文含义，必要时加中文语
 alternatives 只收录在该中文题面下可以直接替代的完整英文答案。仅意思相近、词性不同或介词搭配不同的表达放在 synonyms 或 distinctions，不能当成正确答案。
 kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达块的中文。整句允许多种译法，列出适用于本题的 alternatives。
 材料只有中文时先拟定忠实自然的建议译文，再拆词与短语，不声称是官方译文。输出前逐句检查，每个实义片段都有对应词组，每句都有整句条目。不要只给十项左右；篇幅不足时让我按段分批，不可悄悄遗漏后文。`
-    : `提取材料中的重点单词和固定搭配。检查原文、题干、全部选项和答案解析，题干或选项中的关键词、同义替换和干扰项表达不能漏掉；source 标明原文段落或题号及选项字母，未知留空。word 只放一个英文单词或短语，meaning 优先写本篇含义。${exam.topic === 'listening' ? '优先保留听力中的同义替换、口语表达和信号词。' : ''}单词字段只保存词汇内容，不把笔记或完整长句当作单词。`;
+    : `提取材料中的重点单词和固定搭配。检查原文、题干、全部选项和答案解析，题干或选项中的关键词、同义替换和干扰项表达不能漏掉；source 标明原文段落或题号及选项字母，未知留空。word 只放一个英文单词或短语，meaning 优先写本篇含义。${exam.topic === 'listening' ? '优先保留听力中的同义替换、口语表达和信号词。' : ''}保留词表中全部义项和词性，首义或本篇义填 meaning，其余义项填 otherMeanings，用中文分号分隔。单词字段只保存词汇内容，不把笔记或完整长句当作单词。`;
   const template = {words:[{word:'take into account',meaning:'把……考虑在内',phonetic:'',example:'',translation:'',roots:'',mnemonic:'联想助记：把一个因素放进心里的账本，做决定时算上它。',forms:'',collocations:'take the cost into account：把成本考虑在内',synonyms:'consider：考虑，后面直接接宾语',antonyms:'ignore：忽视',distinctions:'account for：解释原因或占比，不能替换本短语。',alternatives:['take account of']}]};
   if (translation) {
     Object.assign(template.words[0], {kind:'phrase',source:'我们必须把成本考虑在内。',sourceIndex:1});

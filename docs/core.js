@@ -1,8 +1,21 @@
-import {WORD_DETAILS} from './study-data.js?v=20261203-fast';
+import {WORD_DETAILS} from './study-data.js?v=20261206-senses';
+
+export function meaningLines(value){
+ if(Array.isArray(value))return value.flatMap(meaningLines);
+ if(typeof value!=='string')return [];
+ return value.split(/(?:[；;]\s*|\n+|\s+(?=(?:n|v|vi|vt|adj|adv|prep|conj|pron)\.))/i).map(s=>s.trim()).filter(Boolean);
+}
+export function additionalMeanings(primary,...values){
+ const seen=new Set(meaningLines(primary));const extra=[];
+ for(const sense of values.flatMap(meaningLines)){
+  if(!seen.has(sense)){seen.add(sense);extra.push(sense);}
+ }
+ return extra.join('；');
+}
 
 export function normalizeWords(rows){
  if(!Array.isArray(rows)||rows.length>5000)throw Error('每次最多导入 5000 个单词。');
- const seen=new Set();const words=[];
+ const seen=new Map();const words=[];
  for(const r of rows){
   if(!r||typeof r!=='object')continue;
   const word=String(r.word??r.单词??'').trim();
@@ -12,12 +25,20 @@ export function normalizeWords(rows){
   const source=String(r.source??'').trim().slice(0,3000);
   const sourceIndex=Number.isInteger(r.sourceIndex)&&r.sourceIndex>0?r.sourceIndex:0;
   const key=[word.toLowerCase(),sourceIndex,source].join('|');
-  if(seen.has(key))continue;
-  seen.add(key);
+  const supplied=r.meaning??r.释义??r.meanings??'';
+  const meaning=Array.isArray(supplied)?meaningLines(supplied)[0]||'':String(supplied).trim();
+  const extra=additionalMeanings(meaning,r.otherMeanings,r.其他释义,r.meanings,Array.isArray(supplied)?supplied:[]);
+  const prior=seen.get(key);
+  if(prior){
+   if(!prior.meaning)prior.meaning=meaning;
+   prior.otherMeanings=additionalMeanings(prior.meaning,prior.otherMeanings,meaning,extra);
+   continue;
+  }
   const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);
   const details=Object.fromEntries(Object.entries(WORD_DETAILS).map(([key,label])=>[key,field(key,key==='notes'?'助记':label)]));
   const alternatives=Array.isArray(r.alternatives)?r.alternatives.filter(v=>typeof v==='string'&&/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(v.trim())).slice(0,10):[];
-  words.push({word,kind,source,sourceIndex,meaning:field('meaning','释义'),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:['material-translation','material','generated'].includes(r.exampleSource)?r.exampleSource:''});
+  words.push({word,kind,source,sourceIndex,meaning:meaning.slice(0,3000),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,otherMeanings:extra,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:['material-translation','material','generated'].includes(r.exampleSource)?r.exampleSource:''});
+  seen.set(key,words.at(-1));
  }
  if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
  return words;
@@ -42,7 +63,9 @@ export function parseNumberedList(text,strict=false){
     // Let the model read unfamiliar labels from the raw entry instead of guessing their column.
     if(label&&!Object.hasOwn(fields,label[1].trim()))return null;
     if(label)field=fields[label[1].trim()];
-    row[field]=[row[field],label?label[2]:line].filter(Boolean).join(' ');
+    const newSense=/^(?:adj|adv|n|v|vt|vi|prep|conj|pron)\./i.test(line);
+    if(newSense)field='meaning';
+    row[field]=[row[field],label?label[2]:line].filter(Boolean).join(field==='meaning'&&(label||newSense)?'；':' ');
    }
    return row;
   });
@@ -57,7 +80,28 @@ export function parseText(text){
  const printed=parseNumberedList(clean,true);
  if(printed)return printed;
  const rows=[];
- for(let line of clean.split('\n')){line=line.trim().replace(/^\s*(?:[-*•]|\d+[.)、])\s*/,'').replace(/\*\*/g,'');if(!line||/^\|?\s*[-:]+\s*\|/.test(line))continue;let cells=line.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t+/);if(cells.length<2){const match=line.match(/^([a-zA-Z][a-zA-Z '\-]*?)\s*(?:[:：]|\s[-—–]\s|\s{2,})\s*(.+)$/);if(match)cells=match.slice(1);else continue;}rows.push({word:cells[0],meaning:cells[1],example:cells[2]??'',translation:cells[3]??'',notes:cells[4]??''});}return normalizeWords(rows);
+ let columns=null;
+ for(let line of clean.split('\n')){
+  line=line.trim().replace(/^\s*(?:[-*•]|\d+[.)、])\s*/,'').replace(/\*\*/g,'');
+  if(!line||/^\|?\s*[-:]+\s*\|/.test(line))continue;
+  let cells=line.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t+/);
+  const head=cells.findIndex(cell=>/^(单词|词条|英文|word)$/i.test(cell.trim()));
+  if(head>=0&&cells.some(cell=>/释义|词义|含义|meaning/i.test(cell))){
+   columns=cells.map((cell,index)=>index===head?'word':/例句翻译|译文/.test(cell)?'translation':/例句|原句|example/i.test(cell)?'example':/释义|词义|含义|meaning/i.test(cell)?'meaning':/音标|phonetic/i.test(cell)?'phonetic':/备注|笔记|notes/i.test(cell)?'notes':Object.keys(WORD_DETAILS).find(key=>WORD_DETAILS[key]===cell||key===cell));
+   continue;
+  }
+  if(columns&&columns.length===cells.length){
+   const row={};const meanings=[];
+   columns.forEach((field,i)=>{if(field==='meaning')meanings.push(cells[i]);else if(field)row[field]=cells[i];});
+   rows.push({...row,meaning:meanings.filter(Boolean)});continue;
+  }
+  if(cells.length<2){
+   const match=line.match(/^([a-zA-Z][a-zA-Z '\-]*?)\s*(?:[:：]|\s[-—–]\s|\s{2,})\s*(.+)$/);
+   if(match)cells=match.slice(1);else continue;
+  }
+  rows.push({word:cells[0],meaning:cells[1],example:cells[2]??'',translation:cells[3]??'',notes:cells[4]??''});
+ }
+ return normalizeWords(rows);
 }
 export function schedule(card,grade,now=Date.now()){
  const interval=grade==='again'?10/1440:grade==='hard'||!card.reviews||card.hadFailure?1:Math.max(2,Math.round((Number(card.interval)||1)*2.5));
