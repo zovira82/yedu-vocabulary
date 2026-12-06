@@ -412,3 +412,8 @@ const multiplePos=parseText('1. charge [tʃɑːdʒ] n. 费用\n词组：free of 
 assert.equal(multiplePos.meaning,'n. 费用；v. 指控');assert.equal(multiplePos.collocations,'free of charge');
 assert.equal(preserveInputExamples([{word:'charge',meaning:'n. 费用'}],charge)[0].otherMeanings,'v. 指控；v. 充电');
 console.log('Multi-sense imports, Markdown columns, original senses and part-of-speech lines passed');
+
+const {definitionGroups}=await import('../public/core.js');
+assert.deepEqual(definitionGroups({meaning:'n. 特许',otherMeanings:'n. 特许经销权；选举权；v. 授予特许经营权；名词：特许'}),[{part:'n.',senses:['特许','特许经销权','选举权']},{part:'v.',senses:['授予特许经营权']}]);
+assert.deepEqual(definitionGroups({meaning:'adj. 压迫的；令人窒息的'}),[{part:'adj.',senses:['压迫的','令人窒息的']}]);
+assert.deepEqual(definitionGroups({meaning:'短暂的',otherMeanings:'转瞬即逝的'}),[{part:'',senses:['短暂的','转瞬即逝的']}]);

@@ -5,6 +5,25 @@ export function meaningLines(value){
  if(typeof value!=='string')return [];
  return value.split(/(?:[；;]\s*|\n+|\s+(?=(?:n|v|vi|vt|adj|adv|prep|conj|pron)\.))/i).map(s=>s.trim()).filter(Boolean);
 }
+const chineseParts={名词:'n.',动词:'v.',及物动词:'vt.',不及物动词:'vi.',形容词:'adj.',副词:'adv.',介词:'prep.',连词:'conj.',代词:'pron.',数词:'num.',冠词:'art.',限定词:'det.',感叹词:'interj.'};
+const partPrefix=/^\s*[（(【\[]?\s*(?:(n|vt|vi|v|adj|adv|prep|conj|pron|det|num|art|aux|interj)(?:[.．:：]|(?=[\s）)】\]]))|(不及物动词|及物动词|形容词|限定词|感叹词|名词|动词|副词|介词|连词|代词|数词|冠词)(?=[\s:：）)】\]]))\s*[）)】\]]?\s*[:：]?\s*/i;
+export function definitionGroups(word){
+ if(word.kind==='sentence')return [{part:'',senses:[word.meaning]}];
+ const groups=new Map();
+ for(const field of [word.meaning,word.otherMeanings]){
+  let part='';
+  for(const line of meaningLines(field)){
+   const match=line.match(partPrefix);
+   if(match)part=match[1]?match[1].toLowerCase()+'.':chineseParts[match[2]];
+   const sense=line.slice(match?.[0].length||0).trim();
+   if(!sense)continue;
+   if(!groups.has(part))groups.set(part,new Set());
+   groups.get(part).add(sense);
+  }
+ }
+ return Array.from(groups,([part,senses])=>({part,senses:[...senses]}));
+}
+
 export function additionalMeanings(primary,...values){
  const seen=new Set(meaningLines(primary));const extra=[];
  for(const sense of values.flatMap(meaningLines)){

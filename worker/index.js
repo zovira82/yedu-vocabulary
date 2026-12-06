@@ -1,4 +1,4 @@
-import {vocabularyPrompt,readVocabularyResponse} from '../public/vocabulary-import.js?v=20261206-senses';
+import {vocabularyPrompt,readVocabularyResponse} from '../public/vocabulary-import.js?v=20261206-dictionary';
 import {gradeTranslation,reviewKnowledge} from '../public/ai.js';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:HEADERS});

@@ -88,7 +88,14 @@ html:has(body.dictating){overflow:hidden;height:100%}body.dictating{overflow:hid
 
 .chapter-index{border-bottom:1px solid var(--line)}.chapter-index summary{cursor:pointer;font-size:12px;color:var(--muted);padding:3px 10px 8px}.chapter-index details button{font-size:12px;min-height:34px;padding-left:18px}.book-toc{max-height:75dvh;overflow:auto}
 
-.extra-senses{margin:8px 0 14px;line-height:1.6}.extra-senses>small{display:block;color:var(--muted);margin-bottom:3px}.sense-line+.sense-line{margin-top:3px}
+.dictionary-senses{margin:0;white-space:normal}
+.definition-row{display:grid;grid-template-columns:2.7rem minmax(0,1fr);align-items:baseline}
+.definition-row+.definition-row{margin-top:3px}
+.definition-row dt{font:italic 600 13px/1.5 Arial,sans-serif;color:#77847d}
+.definition-row dd{margin:0;line-height:1.55;overflow-wrap:anywhere}
+#studyExample .examplebox{display:grid;grid-template-columns:2.7rem minmax(0,1fr);align-items:baseline;row-gap:3px;margin:11px 0}
+#studyExample .examplebox p,#studyExample .examplebox small,#studyExample .examplebox button{grid-column:2;margin:0}
+#studyExample .examplebox button{justify-self:start}
 
 .lookup-title{display:flex;align-items:center;gap:10px;min-width:0}.lookup-title h2{min-width:0}
 

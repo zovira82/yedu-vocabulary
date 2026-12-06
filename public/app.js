@@ -1,4 +1,4 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261206-senses';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261206-dictionary';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261203-adaptive';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261206-senses';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261203-fast';
@@ -6,8 +6,8 @@ import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snap
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingMatches,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261206-senses';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261206-senses';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261206-senses';
-import {meaningLines,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261206-senses';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog} from './ai.js?v=20261206-dictionary';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261206-dictionary';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 const autoVoiceKey='yedu-auto-pronunciation';
@@ -374,10 +374,9 @@ function noteHtml(source, indexed = false, heading = '') {
 }
 
 function meaningsHtml(word){
- const primary=word.kind==='sentence'?[word.meaning]:meaningLines(word.meaning);
- const extra=meaningLines(additionalMeanings(word.meaning,word.otherMeanings));
- const lines=list=>list.map(s=>'<div class="sense-line">'+lookupHtml(s)+'</div>').join('');
- return '<div class="meaning">'+lines(primary)+'</div>'+(extra.length?'<div class="extra-senses"><small>其他释义</small>'+lines(extra)+'</div>':'');
+ const groups=definitionGroups(word);
+ return '<dl class="meaning dictionary-senses">'+groups.map(({part,senses})=>
+  `<div class="definition-row"><dt>${esc(part)}</dt><dd>${senses.map(lookupHtml).join('；')}</dd></div>`).join('')+'</dl>';
 }
 
 function lookupHtml(text) {
