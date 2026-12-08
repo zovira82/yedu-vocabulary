@@ -340,3 +340,10 @@ button:where(:not(.recall-page *)):focus-visible,summary:where(:not(.recall-page
   .vocab-term { font-size: 15px; }
   .vocab-gloss { font-size: 14px; }
 }
+.chapter-index {padding:12px 14px;margin:10px 0;background:#fff;border:1px solid #dce4e7;border-radius:9px}
+.chapter-index summary {cursor:pointer;color:#30485c;font-size:16px;font-weight:600}
+.chapter-index summary small {font-size:12px;font-weight:400;color:#657480}
+.chapter-index h3 {margin:14px 0 3px;font-size:12px;color:#32675e}
+.chapter-index button {display:block;width:100%;min-height:36px;text-align:left;padding:7px 0;background:transparent;border:0;border-bottom:1px solid #e8edef;color:#283d49;overflow-wrap:anywhere}
+.chapter-index button small {display:block;color:#63717a;font-size:12px}
+.chapter-index button:last-child {border-bottom:0}

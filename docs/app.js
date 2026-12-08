@@ -1,12 +1,12 @@
 import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-workspace';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-notes-index';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-review';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-grading';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notes-index';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-review';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
@@ -195,21 +195,41 @@ function organizeNotebook(topic,entries){
  };
 }
 function readNotebook(topic='all',focusId=''){
- if(topic!=='all')return openReader(topic,focusId,false);
+ if(topic!=='all'&&focusId)return openReader(topic,focusId,false);
  const notes=activeDecks().filter(deck=>isNotebook(deck)&&deck.noteKind!=='analysis');
  const topicName=key=>key==='other'?'综合':TOPICS[key];
- rememberRoute({page:'notebook',topic,category:'all',...(focusId?{focusId}:{})});
+ rememberRoute({page:'notebook',topic});
  view='notebook';if(topic!=='all')activeTopic=topic;nav();
  const byTopic=key=>notes.filter(note=>topicOf(note)===key);
- const head=`<div class="sectionhead"><h1>${topic==='all'?'笔记本':esc(topicName(topic))+'笔记'}</h1><div class="material-actions">${topic!=='all'&&byTopic(topic).length?'<button class="text" id="organizeNotebook">梳理本册</button>':''}<button class="secondary" id="importNotebook">导入笔记</button></div></div>`;
+ const entries=byTopic(topic);
+ const head=`<div class="sectionhead"><h1>${topic==='all'?'笔记本':esc(topicName(topic))+'笔记'}</h1><div class="material-actions">${entries.length?'<button class="text" id="organizeNotebook">梳理本册</button>':''}<button class="secondary" id="importNotebook">导入笔记</button></div></div>`;
  if(topic==='all'){
   $('#main').innerHTML=head+'<div class="book-shelf">'+Object.keys(TOPICS).map(key=>{
-   const entries=byTopic(key),chapters=NOTE_CHAPTERS.filter(ch=>entries.some(n=>noteChapter(n)===ch));
-   return `<button class="notebook-entry" data-book="${key}"><strong>${topicName(key)}笔记</strong><span>${chapters.join(' · ')||'还没有笔记'}</span><small>${entries.length} 篇　›</small></button>`;
+   const items=byTopic(key),chapters=NOTE_CHAPTERS.filter(ch=>items.some(n=>noteChapter(n)===ch));
+   return `<button class="notebook-entry" data-book="${key}"><strong>${topicName(key)}笔记</strong><span>${chapters.join(' · ')||'还没有笔记'}</span><small>${items.length} 篇　›</small></button>`;
   }).join('')+'</div>';
   document.querySelectorAll('[data-book]').forEach(button=>button.onclick=()=>readNotebook(button.dataset.book));
+ }else{
+  $('#main').innerHTML='<button class="text back" id="shelfBack">‹ 笔记本</button>'+head+(entries.length?'<input type="search" class="search" id="chapterSearch" aria-label="搜索本册" placeholder="搜索考点、原文或年份"><div id="chapterIndex"></div>':'<p class="doc-empty">本册暂无笔记。导入课堂笔记或题目解析后，可按章节查看。</p>');
+  $('#shelfBack').onclick=()=>readNotebook('all');
+  if(entries.length){
+   const catalog=entries.map(n=>({n,chapter:noteChapter(n),meta:knowledgeMeta(n)})).sort((a,b)=>(b.n.noteAt||b.n.createdAt||0)-(a.n.noteAt||a.n.createdAt||0));
+   function draw(){
+    const query=$('#chapterSearch').value.trim().toLowerCase();
+    $('#chapterIndex').innerHTML=NOTE_CHAPTERS.map(ch=>{
+     const items=catalog.filter(({n,chapter,meta})=>chapter===ch&&[ch,n.title,n.note,n.source,...meta.tags,...meta.years].join(' ').toLowerCase().includes(query));
+     if(!items.length)return '';
+     const topics=new Map();
+     for(const {n,meta} of items){const key=meta.tags[0]||'';if(!topics.has(key))topics.set(key,[]);topics.get(key).push(n);}
+     return `<details class="chapter-index" open><summary>${esc(ch)} <small>${items.length} 篇</small></summary>${[...topics].map(([tag,docs])=>`${tag?`<h3>${esc(tag)}</h3>`:''}${docs.map(n=>`<button data-index-note="${esc(n.id)}">${esc(n.title)}${n.source?`<small>${esc(n.source)}</small>`:''}</button>`).join('')}`).join('')}</details>`;
+    }).join('')||'<p class="doc-empty">没有找到匹配的笔记。</p>';
+   }
+   $('#chapterIndex').onclick=e=>{const button=e.target.closest('[data-index-note]');if(button)readNotebook(topic,button.dataset.indexNote);};
+   $('#chapterSearch').oninput=draw;draw();
+   $('#organizeNotebook').onclick=()=>organizeNotebook(topic,entries);
+  }
  }
- $('#importNotebook').onclick=()=>openKnowledgeImport('auto');
+ $('#importNotebook').onclick=()=>openKnowledgeImport(topic==='all'?'auto':topic);
 }
 function notebook(topic='all',category='all',kind='note'){
  return kind==='analysis'?openReader(topic,'',true):readNotebook(topic);
@@ -259,7 +279,7 @@ function openReader(topic='all',focusId='',analysis=false){
  toggle(!mobile.matches);
  $('#bookTocToggle').onclick=()=>toggle(side.hidden);$('#closeToc').onclick=scrim.onclick=()=>toggle(false);
  side.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggle(false);}};
- $('#readerBack').onclick=()=>analysis?goBack():readNotebook('all');
+ $('#readerBack').onclick=()=>analysis?goBack():readNotebook(topic);
  $('#importNotebook').onclick=()=>openKnowledgeImport(topic==='all'?'auto':topic,analysis?'analysis':'note');
  if($('#organizeNotebook'))$('#organizeNotebook').onclick=()=>organizeNotebook(topic,entries);
  const groupName=n=>analysis?(String(n.source||'').match(/Passage\s+(?:One|Two|Three|\d+)/i)?.[0]||TOPICS[topicOf(n)]+'原句'):noteChapter(n);
@@ -1501,7 +1521,7 @@ function renderDictation(celebrate=false){
    ${!result.passed&&result.ai?`${result.corrected!==word.word&&result.corrected.trim().toLowerCase()!==item.input.trim().toLowerCase()?`<div class="answer-reference"><small>建议改为</small><p>${lookupHtml(result.corrected)}</p></div>`:''}${result.errors.map(e=>`<div class="grade-error"><p><del>${esc(e.original)}</del> → <strong>${esc(e.correction)}</strong></p><p>${esc(e.reason)}</p>${e.knowledge?`<p class="grade-knowledge">${esc(e.knowledge)}</p>`:''}</div>`).join('')}`:''}
    ${!result.passed||item.hints?'<p class="retry-caption">本轮稍后再写一次</p>':''}${examples}
    <div class="related-expressions"></div>
-   ${item.noteId?'<button class="text" id="openMistakeNote">查看错题笔记</button>':''}${!result.passed&&result.ai&&!item.noteId?'<button class="text" id="saveMistakeAgain">保存复盘笔记</button>':''}`;
+   ${item.noteId?'<button class="text" id="openMistakeNote">查看错题笔记</button>':''}${!result.passed&&result.ai&&!item.noteId?'<button class="text" id="saveMistakeAgain">记入错题复盘</button>':''}`;
   const related=panel.querySelector('.related-expressions');
   function showExpressions(){
    const known=(word.alternatives||[]).filter(e=>typeof e==='string').map(english=>({english,usage:''}));
@@ -1522,7 +1542,7 @@ function renderDictation(celebrate=false){
   showExpressions();$('#checkDictation').hidden=true;$('#nextDictation').className='primary';$('#nextDictation').textContent=state.index===state.queue.length-1?'看结果 →':'下一项 →';
   main.querySelector('.practice-footer').classList.add('reviewed');
   if($('#openMistakeNote'))$('#openMistakeNote').onclick=()=>noteView(item.noteId);
-  if($('#saveMistakeAgain'))$('#saveMistakeAgain').onclick=()=>{item.noteId=saveMistake(state.deckId,word,item.input,result);renderResult();};
+  if($('#saveMistakeAgain'))$('#saveMistakeAgain').onclick=()=>{item.noteId=saveMistake(state.deckId,word,item.input,result);savePractice(state);renderResult();};
   if(celebrate&&result.passed){
    const timer=setTimeout(()=>{
     if(!current()||!panel.isConnected||document.hidden||$('dialog[open]'))return;
@@ -1547,7 +1567,7 @@ function renderDictation(celebrate=false){
    try{result=await requestGrade(word,item.input);}catch(error){item.pending=false;if(current()){renderDictation();showError(error.message);}return;}
    item.pending=false;
   }
-  recordPractice(state,item,result);item.noteId=saveMistake(state.deckId,word,item.input,result);savePractice(state);
+  recordPractice(state,item,result);savePractice(state);
   if(current())renderDictation(true);
  }
  $('#checkDictation').onclick=()=>check();
