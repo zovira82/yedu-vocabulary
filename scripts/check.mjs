@@ -189,7 +189,7 @@ const hinted=newPractice([{id:'one',word:'cost',meaning:'成本'}]);hinted.queue
 recordPractice(hinted,hinted.queue[1],localGrade(hinted.queue[1].word,'cost'));assert.equal(practiceSummary(hinted).mastered,1);
 console.log('Original sentence compatibility, skipped items and spaced correction retry checks passed');
 
-assert.equal(localGrade({word:'Museums preserve culture.',meaning:'博物馆保护文化。',kind:'sentence'},'museums preserve culture.').passed,false);
+assert.equal(localGrade({word:'Museums preserve culture.',meaning:'博物馆保护文化。',kind:'sentence'},'museums preserve culture.').passed,true);
 assert.equal((await grade(req(gradeArgs,'https://other.test'),()=>{throw Error('must not call')})).status,403);
 assert.equal((await grade(req(gradeArgs),async()=>gradeResponse(approved))).status,200);
 console.log('Sentence capitalization and grading proxy origin checks passed');
@@ -215,7 +215,7 @@ const failedDraft=newPractice(practiceItems);recordPractice(failedDraft,failedDr
 assert.equal(restorePractice(snapshotPractice(failedDraft),practiceItems).queue.length,3);
 assert.equal(restorePractice({version:1,index:-1,queue:[]},practiceItems).index,0);
 assert.equal(restorePractice({version:1,index:0,queue:[null]},practiceItems).queue.length,2);
-assert.equal(localGrade({word:'take into account',alternatives:['take account of']},'take account of').passed,true);
+assert.equal(localGrade({word:'take into account',alternatives:['take account of']},'take account of').passed,false);
 assert.equal(localGrade({word:'cost'},'costs').passed,false);
 console.log('Practice draft reload, interrupted requests, content changes, retries and strict spelling passed');
 
@@ -434,3 +434,12 @@ assert.equal(studyWords([{id:'1',word:'test',reviews:5},{id:'2',suspended:true}]
  await assert.rejects(summarizeNotebook(opts,request([0,0])),/未归类/);
  await assert.rejects(summarizeNotebook(opts,request([0])),/未归类/);
 }
+
+const {readingSections}=await import('../public/knowledge.js');
+const readingExample=readingSections('一句话技巧：先找主语。\n原句：Birds return.\n中文含义：鸟儿回来了。\n结构拆解：\n{{主干|Birds return.}}',true);
+assert.deepEqual(readingExample.map(s=>s.title),['原句','中文含义','结构拆解','一句话技巧']);
+assert.deepEqual(readingSections('## 方法\n### 第一步\n找主语').map(s=>s.level),[2,3]);
+assert(localGrade({word:'Take into account'},'TAKE INTO ACCOUNT').passed);
+assert(!localGrade({word:'protect'},'preserve').passed);
+const withSuggestions=await gradeTranslation(gradeArgs,async()=>gradeResponse({...approved,expressions:[{english:'safeguard',usage:'强调保护。'},{}]}));
+assert.deepEqual(withSuggestions.expressions,[{english:'safeguard',usage:'强调保护。'}]);

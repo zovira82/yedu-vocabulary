@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js?v=20261208-study';
+import {WORD_DETAILS} from './study-data.js?v=20261208-reader2';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);

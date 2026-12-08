@@ -112,3 +112,22 @@ export function normalizeChecks(checks){
   return {prompt:check.prompt.trim(),answer:check.answer.trim(),explanation:(check.explanation||'').trim()};
  });
 }
+
+// Older sentence analyses use inline Chinese field names instead of Markdown.
+export function readingSections(markdown,analysis=false){
+ const groups=[];let section={title:'',level:2,lines:[]};
+ const finish=()=>{if(section.title||section.lines.some(line=>line.trim()))groups.push(section);};
+ for(const line of cleanMarkdown(markdown).split('\n')){
+  const heading=line.match(/^\s*(#{1,6})\s+(.+)$/);
+  const label=analysis&&!heading&&line.match(/^\s*(?:\*\*)?(一句话技巧|原句|英文原句|中文含义|中文译文|译文|结构拆解|题目依据|易误读处)(?:\*\*)?(?:[：:]\s*|\s+(?=[A-Za-z]))(.*)$/);
+  if(heading||label){
+   finish();section={title:heading?heading[2]:label[1],level:heading?heading[1].length:2,lines:label&&label[2]?[label[2]]:[]};
+  }else section.lines.push(line);
+ }
+ finish();
+ if(analysis){
+  const rank=t=>/^(?:英文)?原句$/.test(t)?0:/中文含义|中文译文|^译文$/.test(t)?1:/主干|结构拆解/.test(t)?2:/一句话技巧/.test(t)?3:4;
+  groups.sort((a,b)=>rank(a.title)-rank(b.title));
+ }
+ return groups;
+}

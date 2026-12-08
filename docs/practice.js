@@ -1,4 +1,4 @@
-import {spellTokens,spellingMatches,hasOriginalExample,translationUnits} from './study-data.js?v=20261208-study';
+import {spellTokens,hasOriginalExample,translationUnits} from './study-data.js?v=20261208-reader2';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope, compact = true) {
@@ -73,8 +73,7 @@ export function practiceSummary(state) {
 }
 
 export function localGrade(word,input) {
- const accepted=[word.word,...(word.alternatives||[])];
- const clean=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ');
- const passed=word.kind==='sentence'?accepted.some(answer=>clean(input)===clean(answer)):spellingMatches(input,accepted);
+ const clean=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+ const passed=!!input.trim()&&clean(input)===clean(word.word);
  return {passed,summary:passed?'与参考表达一致。':'拼写或用词与参考表达不同。',corrected:word.word,errors:passed?[]:[{original:input,correction:word.word,reason:'对照参考表达检查拼写、词序和遗漏的词。',knowledge:''}],ai:false};
 }
