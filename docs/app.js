@@ -348,7 +348,7 @@ function openReader(topic='all',focusId='',analysis=false){
     const content=blocks.map((b,i)=>{
      const title=b.title.trim(),example=/^(?:材料)?(?:原例|例句|示例|原句)$/.test(title);
      const redundant=title===n.title||unified&&/^(核心总规则|核心翻译方法|分情况翻译规则|语序判定标准|原句解析)$/.test(title)||/^(?:核心规则|核心要点|正文|核心内容|笔记内容)$/.test(title);
-     const lines=b.lines.map(line=>line.trim().startsWith('|')?line:emphasizeNoteLine(line,meta.get(n.id).tags,unified));
+     const lines=b.lines.map(line=>(line.trim().startsWith('|')||line.includes('=='))?line:emphasizeNoteLine(line,meta.get(n.id).tags,unified));
      const section=readerSection({...b,title:example||redundant?'':title,lines},'note-'+position+'-'+i,false);
      return section;
     }).join('');
@@ -561,7 +561,11 @@ function library(topic = 'all', reviewing = false, material = 'all') {
 function knowledgeInline(text){
  const colors={'主干':'main','从句':'clause','修饰':'modifier','信号':'signal'};
  return annotationParts(text).map(part=>{
-  const content=lookupHtml(part.text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  const tones={'黄':'gold','绿':'mint','蓝':'sky','粉':'rose'};
+  const content=part.text.split(/(==[黄绿蓝粉]\|[^=\n]+==)/g).map(fragment=>{
+   const highlight=fragment.match(/^==([黄绿蓝粉])\|([^=\n]+)==$/);
+   return highlight?'<mark class="note-ink ink-'+tones[highlight[1]]+'">'+lookupHtml(highlight[2])+'</mark>':lookupHtml(fragment);
+  }).join('').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`\n]+)`/g,'<code>$1</code>');
   return part.role?`<span class="syntax-chunk syntax-${colors[part.role]}"><small>${part.role}</small>${content}</span>`:content;
  }).join('');
 }

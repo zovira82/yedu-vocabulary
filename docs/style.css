@@ -430,3 +430,7 @@ body:has(.note-flow)>header {display:none}
 .flow-entry .doc-block:has(> .note-table-scroll) > :is(h3,h4,h5) {margin-bottom:0;padding:6px 10px;background:#205640;color:#fff;font-size:13px}
 .flow-entry .doc-block :is(h3,h4,h5)+.note-table-scroll {margin-top:0}
 .note-table.banded th[scope=rowgroup] {color:#25372e;font-weight:600}
+
+.note-ink {color:#29382f;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px;padding:0 .04em}
+.ink-gold {background:#ffe48c}.ink-mint {background:#b8efd0}.ink-sky {background:#b9e8f8}.ink-rose {background:#ffd4d5}
+.note-ink .lookup-word {color:inherit}
