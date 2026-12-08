@@ -1506,6 +1506,18 @@ function renderDictation(celebrate=false){
   main.querySelector('.practice-footer').classList.add('reviewed');
   if($('#openMistakeNote'))$('#openMistakeNote').onclick=()=>noteView(item.noteId);
   if($('#saveMistakeAgain'))$('#saveMistakeAgain').onclick=()=>{item.noteId=saveMistake(state.deckId,word,item.input,result);renderResult();};
+  if(celebrate&&result.passed){
+   const timer=setTimeout(()=>{
+    if(!current()||!panel.isConnected||document.hidden||$('dialog[open]'))return;
+    move(1);
+    const nextInput=$('#dictationInput');
+    if(nextInput&&!state.queue[state.index]?.result)nextInput.focus({preventScroll:true});
+   },1200);
+   // Let the learner stay on this result to read an example or look up an expression.
+   const stay=()=>clearTimeout(timer);
+   for(const type of ['pointerdown','click','focusin'])panel.addEventListener(type,stay,{once:true});
+   $('#practiceScope')?.addEventListener('focus',stay,{once:true});
+  }
  }
  async function check(show=false){
   if(item.pending||item.result)return;item.input=input.value;
