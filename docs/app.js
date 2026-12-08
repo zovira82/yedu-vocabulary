@@ -502,6 +502,12 @@ async function requestWords(text,mode='extract') {
  if(!response.ok)throw Object.assign(Error(result.error||'查询失败，请重试。'),{code:result.code});
  return result;
 }
+function wordStudyStatus(word){
+ if(word.suspended)return '太简单';
+ if(!word.reviews)return word.encounters?'学习中':'未学习';
+ return word.due<=Date.now()?'待复习':'已安排复习';
+}
+
 async function openLookup(term,wordId,deckId) {
  if(spellTokens(term).every(word=>BASIC_WORDS.has(word)))return;
  if(view==='review'&&session&&!session.revealed)session.hint=true;
@@ -519,7 +525,7 @@ async function openLookup(term,wordId,deckId) {
  const body=dialog.querySelector('.lookup-body');
  const render=()=>{
   if(!dialog.open)return;
-  body.innerHTML=`${found.word.toLowerCase()!==term.toLowerCase()?`<p class="muted">词形：${esc(found.word)}</p>`:''}<p class="lookup-origin">${found.deckTitle?esc(found.deckTitle):'DeepSeek 释义'}</p>${meaningsHtml(found)}
+  body.innerHTML=`${found.word.toLowerCase()!==term.toLowerCase()?`<p class="muted">词形：${esc(found.word)}</p>`:''}<p class="lookup-origin">${found.deckTitle?esc(found.deckTitle):'DeepSeek 释义'}${found.deckTitle&&found.kind!=='sentence'?' · '+wordStudyStatus(found):''}</p>${meaningsHtml(found)}
   ${hasOriginalExample(found)?`<div class="examplebox"><p>${highlighted(found.example,found.word)}</p><small>${lookupHtml(found.translation)}</small></div>`:''}
   ${detailsHtml(found)}<div class="quick-actions"><button class="primary" data-lookup-star>${found.starred?'已收藏':'加入收藏'}</button>${found.id?'<button class="secondary" data-lookup-edit>编辑词条</button><button class="text danger" data-lookup-delete>删除词条</button>':''}</div>`;
   body.querySelector('[data-lookup-star]').onclick=()=>{
@@ -577,6 +583,7 @@ function deckView(id, tab = 'words') {
  <section class="vocab-list" aria-labelledby="vocabListTitle">
  <div class="vocab-tools"><div class="vocab-heading"><h2 id="vocabListTitle">词表</h2><span id="wordCount"></span></div><label class="vocab-search"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input type="search" id="wordSearch" placeholder="搜索单词或释义" aria-label="搜索单词或释义"></label></div>
  ${activeTopic==='translation'?'<label class="inline-check compact-words"><input type="checkbox" id="fullWordList">显示全部词条（含被词块覆盖的短词）</label>':''}
+ <div class="vocab-columns" aria-hidden="true"><span>英文</span><span>释义</span><span>背词</span></div>
  <ul id="wordRows" class="vocab-rows" role="list"></ul></section>
  ${sentences.length?`<details class="sentence-list" open><summary>整句练习 · ${sentences.length}</summary>${sentences.map(word=>`<article><p>${esc(word.meaning)}</p><div>${lookupHtml(word.word)}</div><button class="text" data-edit-sentence="${esc(word.id)}">编辑 / 删除</button></article>`).join('')}</details>`:''}
  <details class="supplement-note" open><summary>本题补充笔记</summary>${deck.linkedNoteId&&activeDecks().some(n=>n.id===deck.linkedNoteId)?'<button class="secondary" id="linkedNote">查看统一笔记</button>':''}<button class="text" id="editNote">${deck.note?'编辑补充笔记':'添加补充笔记'}</button>${deck.note?`<div class="note-document">${noteHtml(deck.note,true)}</div>`:'<p class="muted">这里只记录与本题有关的说明。课程知识点可放在学习笔记中。</p>'}</details>`;
@@ -603,12 +610,10 @@ function deckView(id, tab = 'words') {
   $('#wordRows').innerHTML=matches.map(word=>{
    const group=word.source&&word.source!==source?`<li class="vocab-source">${word.sourceIndex?`<b>第 ${esc(word.sourceIndex)} 句</b> `:''}${esc(word.source)}</li>`:'';
    source=word.source;
-   const state=word.suspended?'simple':!word.reviews?(word.encounters?'learning':'new'):word.due<=Date.now()?'due':'scheduled';
-   const status={simple:'太简单',learning:'学习中',new:'未学习',due:'待复习',scheduled:'已安排复习'}[state];
-   return `${group}<li class="vocab-entry"><button class="vocab-term" lang="en" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(id)}">${esc(word.word)}</button>
+   const status=wordStudyStatus(word);
+   return `${group}<li class="vocab-entry"><button class="vocab-term" lang="en" title="${status}" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(id)}">${esc(word.word)}${word.starred?'<sup class="vocab-star" aria-label="已收藏">★</sup>':''}</button>
     <div class="vocab-gloss">${lookupHtml([word.meaning,word.otherMeanings].filter(Boolean).join('；'))}</div>
-    <div class="vocab-meta"><span class="vocab-status" data-state="${state}">${word.starred?'<span class="vocab-star" aria-label="已收藏">★</span>':''}${status}</span>
-    ${word.suspended?'':`<button class="vocab-start" data-start-word="${esc(word.id)}" aria-label="从 ${esc(word.word)} 开始背">从这里背<svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}</div></li>`;
+    ${word.suspended?'<span class="vocab-skipped" aria-label="太简单" title="太简单">—</span>':`<button class="vocab-start" data-start-word="${esc(word.id)}" aria-label="从 ${esc(word.word)} 开始背" title="从这里背"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>`}</li>`;
   }).join('')||`<li class="vocab-empty">${query?'没有找到匹配的词条':'暂无词条'}</li>`;
  };
  $('#wordRows').onclick=event=>{const button=event.target.closest('[data-start-word]');if(button){event.stopPropagation();startStudy(id,'from',button.dataset.startWord);}};
