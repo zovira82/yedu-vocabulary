@@ -1,4 +1,4 @@
-import {spellTokens,hasOriginalExample,translationUnits} from './study-data.js?v=20261208-palette';
+import {spellTokens,hasOriginalExample,translationUnits} from './study-data.js?v=20261208-workspace';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope, compact = true) {

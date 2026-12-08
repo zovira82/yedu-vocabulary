@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261208-palette';
+import {knowledgePrompt} from './knowledge.js?v=20261208-workspace';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',

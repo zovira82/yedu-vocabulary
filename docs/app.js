@@ -1,13 +1,13 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-palette';
-import {readStudyDocument,splitDocument} from './documents.js?v=20261208-palette';
-import {materialKey,mergeMaterials} from './catalog.js?v=20261208-palette';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-palette';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-palette';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-palette';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-palette';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
+import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
+import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-workspace';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-workspace';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-workspace';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-palette';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-palette';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-workspace';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-workspace';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 const autoVoiceKey='yedu-auto-pronunciation';
@@ -91,15 +91,15 @@ function activeDecks(){return data.decks.filter(deck=>!deck.deleted);}
 function allWords(includeSentences=false){return activeDecks().flatMap(d=>d.words.filter(w=>!w.deleted).filter(w=>includeSentences||w.kind!=='sentence').map(w=>({...w,deckId:d.id,deckTitle:d.title,topic:topicOf(d)})));}
 function today(){return new Date().toLocaleDateString('sv-SE');}
 function dueWords(){return studyWords(allWords(),'due');}
-function nav(){stopPronunciation();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=activeDecks().filter(deck=>!isNotebook(deck)).length;document.body.classList.toggle('studying',view==='review');document.body.classList.toggle('dictating',view==='dictation');syncPracticeViewport();$('#main').classList.toggle('home-page',view==='home');}
+function nav(){document.body.dataset.page=view;stopPronunciation();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=activeDecks().filter(deck=>!isNotebook(deck)).length;document.body.classList.toggle('studying',view==='review');document.body.classList.toggle('dictating',view==='dictation');syncPracticeViewport();$('#main').classList.toggle('home-page',view==='home');}
 function card(deck) {
  const topic=topicOf(deck),count=deck.words.filter(w=>!w.deleted).filter(w=>w.kind!=='sentence').length,sentences=deck.words.filter(w=>!w.deleted).filter(w=>w.kind==='sentence').length;
  const title=deck.title;
  const noteOnly=isNotebook(deck);
- return `<button class="material-row ${noteOnly?'is-note':''}" ${noteOnly?'data-note':'data-deck'}="${esc(deck.id)}">
+ return `<button data-subject="${esc(topic)}" class="material-row ${noteOnly?'is-note':''}" ${noteOnly?'data-note':'data-deck'}="${esc(deck.id)}">
  <span class="material-symbol" aria-hidden="true"><svg viewBox="0 0 24 28">${noteOnly?'<path d="M5 2h10l5 5v19H5Z"/><path d="M14 2v6h6M9 13h7m-7 4h7m-7 4h4"/>':'<path d="M5 3h14v23H5c-3 0-3-4 0-4h14M5 3c-3 0-3 4 0 4h14M5 7v15"/><path d="M9 11h6m-6 4h4"/>'}</svg></span>
  <span class="material-copy"><strong>${esc(title)}</strong><span class="material-meta">${esc(TOPICS[topic])}${deck.exam?.part&&topic!=='other'?` / ${esc(deck.exam.part)}`:''}${count?` · ${count} 词语`:''}${sentences?` · ${sentences} 整句`:''}</span>
- <span class="material-tags">${count||sentences?`<span class="tag material-words">${topic==='translation'?'词句练习':'单词书'}</span>`:''}</span></span><span class="row-chevron" aria-hidden="true">›</span></button>`;
+</span><span class="row-chevron" aria-hidden="true">›</span></button>`;
 }
 
 function home() {
@@ -116,14 +116,14 @@ function home() {
  <div class="quick-actions"><button class="primary" id="startToday" ${newWords.length?'':'disabled'}>背新词</button>
  <button class="text" id="quickReview">复习 ›</button></div></section>
  ${recent?`<button class="resume-practice" id="resumePractice"><span><strong>继续默写</strong><small>${esc(recent.title)} · ${recent.scope==='sentence'?'整句':'词语'} ${Math.min(recent.index+1,recent.queue.length)} / ${recent.queue.length}</small></span><span aria-hidden="true">›</span></button>`:''}
- <div class="study-destinations"><button data-destination="library"><strong>背单词</strong><span>记忆与速刷</span></button><button data-destination="dictate"><strong>默写</strong><span>选择词本练习</span></button><button data-destination="notebook"><strong>知识笔记</strong><span>查看笔记 · 导入文档</span></button><button data-destination="analysis"><strong>长难句</strong><span>原句拆解与题目依据</span></button></div><h2>按题型选词本</h2>
+ <div class="study-destinations"><button data-destination="library"><svg class="destination-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1v13q-4-3-9-1z M12 6q5-3 9-1v13q-5-2-9 1"/></svg><strong>背单词</strong><span>记忆与速刷</span></button><button data-destination="dictate"><svg class="destination-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 10-10 4 4-10 10-5 1z M13 7l4 4 M4 21h16"/></svg><strong>默写</strong><span>选择词本练习</span></button><button data-destination="notebook"><svg class="destination-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H5z M14 3v5h5 M8 12h8 M8 16h6"/></svg><strong>知识笔记</strong><span>查看笔记 · 导入文档</span></button><button data-destination="analysis"><svg class="destination-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16 M8 5v6m0 0H4v6m4-6h8v6 M2 19h5m7 0h5"/></svg><strong>长难句</strong><span>原句拆解与题目依据</span></button></div><h2>按题型选词本</h2>
  <div class="topic-grid">${Object.entries(TOPICS).filter(([key])=>key!=='other').map(([key,label])=>`<button class="topic-card" data-topic="${key}"><strong>${label}</strong><span>${activeDecks().filter(deck=>!isNotebook(deck)&&topicOf(deck)===key).length} 份资料</span></button>`).join('')}</div>
  <button class="other-entry" data-topic="other"><span><strong>其他词汇</strong><small>自选词表、翻译短语与默写</small></span><span class="row-chevron" aria-hidden="true">›</span></button>
- <div class="sectionhead"><h2>最近词本</h2><button class="text" id="allMaterials">全部词本 ›</button></div>
+ <div class="sectionhead"><h2>最近词本</h2><div class="material-actions"><button class="text" id="homeFavorites">收藏词</button><button class="text" id="allMaterials">全部词本 ›</button></div></div>
  ${activeDecks().some(deck=>!isNotebook(deck)) ? `<div class="deckgrid">${activeDecks().filter(deck=>!isNotebook(deck)).slice(-4).reverse().map(card).join('')}</div>` : '<p class="muted">暂无资料。导入一套真题的词汇或笔记即可开始。</p><button class="secondary" id="demo">体验背词</button>'}`;
  $('#startToday').onclick=()=>startStudy();
  $('#quickReview').onclick=()=>library('all',true);
- $('#allMaterials').onclick=()=>library('all');document.querySelectorAll('[data-destination]').forEach(b=>b.onclick=()=>({library,dictate:()=>library('all',false,'dictation'),notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.destination]());
+ $('#homeFavorites').onclick=favorites;$('#allMaterials').onclick=()=>library('all');document.querySelectorAll('[data-destination]').forEach(b=>b.onclick=()=>({library,dictate:()=>library('all',false,'dictation'),notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.destination]());
  if($('#resumePractice'))$('#resumePractice').onclick=()=>startDictation(recent.deckId,recent.scope);
  if ($('#demo')) $('#demo').onclick=demo;
  document.querySelectorAll('[data-topic]').forEach(button=>button.onclick=()=>library(button.dataset.topic));
@@ -549,10 +549,10 @@ function deckView(id, tab = 'words') {
  activeTopic=topicOf(deck);view='library';nav();
  const newCount=studyWords(deck.words.map(word=>({...word,topic:topicOf(deck)}))).length,learnedCount=studyWords(deck.words.map(word=>({...word,topic:topicOf(deck)})),'manual').length,sentences=deck.words.filter(word=>!word.deleted&&word.kind==='sentence');
  $('#main').innerHTML=`<button class="text back" id="backLibrary">‹ 返回</button><h1>${esc(deck.title)}</h1>
- <div class="deck-actions">${newCount?`<button class="${activeTopic==='translation'?'secondary':'primary'}" id="deckStudy">${activeTopic==='translation'?'词块记忆':'背新词'} · ${newCount}</button>`:''}
+ <div class="deck-actions deck-workflows" data-subject="${activeTopic}"><div class="deck-action-set"><span>记忆</span><div>${newCount?`<button class="primary" id="deckStudy">${activeTopic==='translation'?'词块记忆':'背新词'} · ${newCount}</button>`:''}
  ${learnedCount?'<button class="secondary" id="deckReview">复习已学词</button>':''}
- ${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="phraseDictation">词语默写</button>':''}${activeTopic==='translation'||sentences.length?'<button class="secondary" id="deckDictation">整句默写</button>':''}
- ${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="deckQuick">单词速刷</button>':''}
+ ${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="deckQuick">单词速刷</button>':''}</div></div>
+ <div class="deck-action-set"><span>默写</span><div>${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="phraseDictation">词语默写</button>':''}${activeTopic==='translation'||sentences.length?'<button class="secondary" id="deckDictation">整句默写</button>':''}</div></div>
  <details class="deck-more"><summary>更多 ···</summary><div><button id="renameDeck">编辑标题与分类</button><button id="extendDeck">补充词句</button>${deck.noteBeforeAudit?'<button id="undoDeckNote">恢复整理前笔记</button>':''}<button id="deleteDeck" class="danger">删除词本</button></div></details></div>
  ${activeTopic==='translation'?'<label class="inline-check compact-words"><input type="checkbox" id="fullWordList">显示全部词条（含被词块覆盖的短词）</label>':''}<input id="wordSearch" class="search" placeholder="搜索单词或释义" aria-label="搜索单词或释义"><div class="plainlist tablewrap"><table><thead><tr><th>单词 / 短语</th><th>释义</th><th>状态</th></tr></thead><tbody id="wordRows"></tbody></table></div>
  ${sentences.length?`<details class="sentence-list" open><summary>整句练习 · ${sentences.length}</summary>${sentences.map(word=>`<article><p>${esc(word.meaning)}</p><div>${lookupHtml(word.word)}</div><button class="text" data-edit-sentence="${esc(word.id)}">编辑 / 删除</button></article>`).join('')}</details>`:''}
@@ -653,8 +653,13 @@ function favorites() {
  rememberRoute({page:'favorites'});
  view='favorites'; nav();
  const words=allWords().filter(word=>word.starred);
- $('#main').innerHTML=`<button class="text back" id="pageBack">‹ 返回</button><div class="sectionhead"><h1>收藏词</h1><div class="material-actions"><button class="primary" id="studyFavorites" ${words.some(word=>!word.suspended)?'':'disabled'}>背词</button><button class="secondary" id="writeFavorites" ${words.some(word=>!word.suspended&&word.meaning)?'':'disabled'}>默写</button></div></div>
- ${words.length?`<div class="favorite-list">${words.map(word=>`<article class="note-section"><div><strong><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></strong><p>${esc(word.deckTitle)}${word.suspended?' · 已暂停':''}</p><details open><summary>查看释义</summary><p>${esc(word.meaning)}</p></details></div><button class="text" data-unstar="${esc(word.id)}" data-origin="${esc(word.deckId)}">取消收藏</button></article>`).join('')}</div>`:'<p class="muted">背词时点 ☆，收藏的单词会集中显示在这里。</p>'}`;
+ $('#main').innerHTML=`<button class="text back" id="pageBack">‹ 返回</button><div class="sectionhead"><h1>收藏词 <small class="list-total">${words.length}</small></h1><div class="material-actions"><button class="primary" id="studyFavorites" ${words.some(word=>!word.suspended)?'':'disabled'}>背词</button><button class="secondary" id="writeFavorites" ${words.some(word=>!word.suspended&&word.meaning)?'':'disabled'}>默写</button></div></div>
+ ${words.length?`<div class="favorite-finder"><input class="search" id="favoriteSearch" type="search" aria-label="搜索收藏词" placeholder="搜索收藏词、释义或来源"></div><p id="noFavoriteMatch" class="muted" hidden>没有匹配的收藏词。</p><div class="favorite-list">${words.map(word=>`<article class="note-section"><div><strong><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></strong><p>${esc(word.deckTitle)}${word.suspended?' · 已暂停':''}</p><details open><summary>查看释义</summary><p>${esc(word.meaning)}</p></details></div><button class="text" data-unstar="${esc(word.id)}" data-origin="${esc(word.deckId)}">取消收藏</button></article>`).join('')}</div>`:'<p class="muted">背词时点 ☆，收藏的单词会集中显示在这里。</p>'}`;
+ if($('#favoriteSearch'))$('#favoriteSearch').oninput=e=>{
+  const query=e.target.value.trim().toLowerCase();let count=0;
+  document.querySelectorAll('.favorite-list article').forEach((row,i)=>{const w=words[i];row.hidden=![w.word,w.meaning,w.deckTitle].join(' ').toLowerCase().includes(query);if(!row.hidden)count++;});
+  $('#noFavoriteMatch').hidden=count>0;
+ };
  $('#studyFavorites').onclick=()=>startStudy(null,'favorites');
  $('#writeFavorites').onclick=()=>startDictation('@favorites','words');
  $('#pageBack').onclick=()=>goBack();
@@ -1023,9 +1028,9 @@ function renderQuick(current,queued,newCard){
   current.answers=shuffle(options);
  }
  const quiz=current.quick==='quiz'&&current.answers.length>1;
- $('#main').innerHTML=`<section class="review"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${quiz?'选义速刷':'卡片速刷'} · ${current.done+1} / ${current.initial}</span><button class="text" id="openStudySettings">设置</button></div>
+ $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${quiz?'选义速刷':'卡片速刷'} · ${current.done+1} / ${current.initial}</span><button class="text" id="openStudySettings">设置</button></div>
  <div class="quick-content"><div class="wordcenter"><h1 class="word">${esc(word.word)}</h1><div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div></div>
- ${quiz?`<div class="quiz-options">${current.answers.map((m,i)=>`<button class="secondary" data-answer="${i}" ${current.revealed?'disabled':''}>${esc(m)}${current.revealed&&m===word.meaning?' ✓':current.revealed&&i===current.picked?' ×':''}</button>`).join('')}</div>`:''}
+ ${quiz?`<div class="quiz-options">${current.answers.map((m,i)=>`<button class="secondary" data-answer="${i}" data-verdict="${current.revealed?(m===word.meaning?'right':i===current.picked?'wrong':''):''}" ${current.revealed?'disabled':''}>${esc(m)}${current.revealed&&m===word.meaning?' ✓':current.revealed&&i===current.picked?' ×':''}</button>`).join('')}</div>`:''}
  ${current.revealed?meaningsHtml(word):''}</div><div class="studycontrols">${!quiz||current.revealed?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':'查看释义'}</button>`:''}</div></section>`;
  $('#exitStudy').onclick=exitReview;$('#openStudySettings').onclick=()=>openStudySettings(word);
  $('#speakWord').onclick=()=>speak(word.word,true);
@@ -1154,7 +1159,7 @@ function renderReview(newCard=false) {
  const saved=activeDecks().find(deck=>deck.id===queued.deckId)?.words.find(word=>word.id===queued.id&&!word.deleted);
  const word={...queued,...saved};
  const shown=current.revealed;
- $('#main').innerHTML=`<section class="review ${shown?'is-revealed':''}">
+ $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review ${shown?'is-revealed':''}">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button>
  <span class="reviewtitle">${esc(word.deckTitle)} · ${current.done}/${current.initial}</span>
  <div class="reviewtools"><button class="tool" id="favorite" aria-label="${word.starred?'取消收藏':'收藏单词'}" aria-pressed="${!!word.starred}">${word.starred?'★':'☆'}</button>
@@ -1498,7 +1503,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPronunc
 document.addEventListener('keydown',e=>{if(view==='dictation'&&e.key==='Enter'&&!e.isComposing&&!$('dialog[open]')&&!/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName)&&dictation?.queue[dictation.index]?.result){e.preventDefault();$('#nextDictation')?.click();return;}if(view!=='review'||!session||!session.queue.length||session.quick||$('dialog[open]')||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'&&!session.revealed){e.preventDefault();session.hint?reveal('again'):showHint();}if(e.key==='1'&&!session.revealed)reveal('again');if(e.key==='2'&&!session.revealed)reveal(session.hint?'hard':'good');if(e.key==='Enter'&&session.revealed)nextWord();});
 setInterval(()=>{if($('#studyTime')&&session)$('#studyTime').innerHTML=`${Math.floor((Date.now()-session.start)/60000)}<small> min</small>`;},15000);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{session=null;({home,library,favorites,notebook,analysis:()=>notebook('all','all','analysis')})[b.dataset.view]();});$('.brand').onclick=e=>{e.preventDefault();session=null;home();};
-document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){$('#settingsAutoVoice').checked=autoVoice;syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());function openSettings(){settingsTab('practice');$('#settingsAutoVoice').checked=autoVoice;syncFields();try{$('#exportRecovery').hidden=!localStorage.getItem(KEY+'-recovery');}catch{}$('#apiKey').value=apiKey;$('#model').value=model;$('#settingsStatus').textContent='';showAppDialog($('#settingsDialog'));}
+function settingsTab(id){
+ $('#settingsPracticePanel').hidden=id!=='practice';$('#settingsDataPanel').hidden=id!=='data';
+ document.querySelectorAll('[data-settings-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.settingsTab===id)));
+ $('#settingsDialog').scrollTop=0;
+}
+document.querySelectorAll('[data-settings-tab]').forEach(b=>b.onclick=()=>settingsTab(b.dataset.settingsTab));
 $('#settings').onclick=openSettings;
 $('#settingsAutoVoice').onchange=$('#studyAutoVoice').onchange=e=>setAutoVoice(e.target.checked);
 $('#saveSettings').onclick=()=>{const next={key:$('#apiKey').value.trim(),model:$('#model').value.trim()||'deepseek-flash'};try{saveApiSettings(localStorage,next);apiKey=next.key;model=next.model;$('#apiKey').value='';$('#settingsDialog').close();toast(apiKey?'设置已保存':'API Key 已清除');}catch{$('#settingsStatus').textContent='浏览器保存失败，请检查浏览器存储设置后重试。';}};
@@ -1582,7 +1593,7 @@ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{data=merge
 if(location.hostname.endsWith('.github.io'))$('#keyUsage').textContent='Key 与模型设置保存在当前浏览器，刷新后自动恢复。Key 仅直接发送到 api.deepseek.com，不写入词本、备份或 GitHub。';
 history.replaceState({...history.state,overlay:undefined},'');
 restoringRoute=true;restoreRoute(initialRoute);restoringRoute=false;
-$('#syncShortcut').onclick=()=>{if(!syncConfig||syncPhase==='error'){openSettings();$('.sync-settings').open=true;$('.sync-settings').scrollIntoView({block:'start'});}else runSync();};
+$('#syncShortcut').onclick=()=>{if(!syncConfig||syncPhase==='error'){openSettings();settingsTab('data');$('.sync-settings').open=true;$('.sync-settings').scrollIntoView({block:'start'});}else runSync();};
 syncMessage(syncConfig?'这台设备已连接同步。':'这台设备尚未连接同步。','off');
 if(syncConfig)runSync();
 
