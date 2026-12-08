@@ -54,7 +54,10 @@ export function noteChapter(note){
  return '解题技巧';
 }
 
-export function normalizeKnowledge(rows,{topic='reading',kind='note',origin='provided',source=''}={}) {
+export const examTranslationRules = '遇到六级段落翻译真题，将整道题写成一篇 notes，topic 填 translation，chapter 填真题。套卷按用户指定或导入页所选优先于截图标号；已知的年份、月份、套号写入 exam 的 year、month、paper，标题用题目的具体主题。普通课程笔记和自选短语保持原分类。逐句对照，不改中文题面，不把老师为讲语序而挪动的中文当作原句。每句在 markdown 里独占三行，格式依次为 题目原句：“……”、按英文语序：“……”、英文：“……”。第二行用中文按译文顺序移动对应成分；第三行优先用课堂译文，缺译时据原句补全。保留原材料所有可辨认的高亮、粗体、下划线重点。用 ==黄|片段==、==绿|片段==、==蓝|片段==、==粉|片段== 标出成分，对应成分在三行用同色；用 **重点** 保留强调。仅在确有难点时紧随原例补一两句解释，不给每句堆小标题。';
+export const examPracticeRules = '连续真题段落一次输出并列的 notes 和 words 数组。每个中文原句依次编号 sourceIndex（从 1 开始），给一张完整 sentence 和覆盖该句的互不重复 phrase。sentence 的 word 必须与对应笔记英文行去掉外层引号和标记后完全相同，meaning 和 source 均为题目原句。词块用同一版译文的完整表达，example 与 translation 用所属句的英文和题目中文。练习字段不含高亮标记。纯词组清单只输出原有完整词组，不另造笔记或整句。';
+
+export function normalizeKnowledge(rows,{topic='reading',kind='note',origin='provided',source='',exam}={}) {
  if(!Array.isArray(rows)||rows.length>80)throw Error('每次最多导入 80 条笔记或长难句，请分批整理。');
  return rows.map((row,index)=>{
   if(!row||typeof row!=='object'||Array.isArray(row))throw Error(`第 ${index+1} 条笔记格式不正确。`);
@@ -63,8 +66,14 @@ export function normalizeKnowledge(rows,{topic='reading',kind='note',origin='pro
   if(!markdown||markdown.length>50000)throw Error(`第 ${index+1} 条正文为空或超过 5 万字。`);
   const title=String(row.title||markdown.match(/^#{1,6}\s+(.+)/m)?.[1]||(kind==='analysis'?'长难句分析':'知识点笔记')).replace(/^20\d{2}年?\s*(?:[612]+月)?\s*[·：:—-]?\s*/,'').trim().slice(0,120)||'知识点笔记';
   const checks=normalizeChecks(row.checks);
-  return {checks,...(kind==='note'&&NOTE_CHAPTERS.includes(row.chapter)?{chapter:row.chapter}:{}),title,notebook:true,noteKind:kind,noteOrigin:['provided','derived'].includes(row.origin)?row.origin:origin,
-   exam:{topic:['reading','listening','translation','writing','other'].includes(row.topic)?row.topic:topic==='auto'?'other':topic},
+  const subject=['reading','listening','translation','writing','other'].includes(row.topic)?row.topic:topic==='auto'?'other':topic;
+  const paperNote=kind==='note'&&subject==='translation'&&(row.chapter==='真题'||/^题目原句[：:]/m.test(markdown)&&/^按英文语序[：:]/m.test(markdown));
+  const paper=exam?.topic==='translation'&&exam.year?exam:row.exam;
+  const identified=paperNote&&/^20\d{2}$/.test(paper?.year)&&/^(6|12)$/.test(paper?.month)&&/^[123]$/.test(paper?.paper);
+  const prefix=identified?paper.year+'年'+paper.month+'月 · 第'+paper.paper+'套 · ':'';
+  const topicTitle=String(row.title||title).replace(/^20\d{2}年\s*(?:6|12)月\s*[·：:\s-]*第\s*\d+\s*套\s*[·：:\s-]*/,'').trim()||title;
+  return {checks,...(kind==='note'&&NOTE_CHAPTERS.includes(row.chapter)?{chapter:row.chapter}:{}),...(paperNote?{chapter:'真题',pinned:true}:{}),title:paperNote?(prefix+topicTitle).slice(0,120):title,notebook:true,noteKind:kind,noteOrigin:['provided','derived'].includes(row.origin)?row.origin:origin,
+   exam:{topic:subject,...(identified?{year:String(paper.year),month:String(paper.month),paper:String(paper.paper),part:'段落翻译'}:{})},
    source:String(row.source||source||(/^20\d{2}/.test(row.title||'')?row.title:'')).slice(0,600),tags:Array.isArray(row.tags)?row.tags.filter(tag=>typeof tag==='string').map(tag=>tag.trim().slice(0,40)).filter(Boolean).slice(0,12):[],note:markdown,words:[]};
  });
 }
@@ -92,12 +101,13 @@ ${analysis?`必须覆盖：所有理解题干、排除选项和确定正确答�
 结构拆解用换行把英文原句分成短块；在原文片段外加 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标记。不要嵌套标记，不改写片段，移除标记后应还原原句。每块后用一句中文解释，不把几十个词挤成一大段。
 有关题目的句子必须注明题号，引用题干与相关选项的原文，给出证据句和同义替换，解释为何支持正确选项以及干扰项的具体偷换点。没有题号、答案或充分依据时直接省略相应字段与结论，不编造，也不写“未提供”“待核对”等占位提示。与题目无关的句子写清选取价值。`:`按题型归入同一本笔记，再按内容归入 chapter：词汇与表达、解题技巧、句法与原句、错题复盘。同题型同章的相关内容合写成一节，用 Markdown 小标题区分要点，不要每个词、每个错误各建一条。混合材料按题型和章节分组。同一课的从句翻译（含定语、状语、名词性从句及课内补充）合成一份「从句翻译」，不同从句类型用简短行内标签，原例紧随规则，不为每个步骤单独命名。每节用复习时会查找的具体问题命名，例如「转折后怎样定位答案」。tags 第一项用稳定、可复用的考点名，如「同义替换」「转折」「介词搭配」，同一材料的相同考点统一用词。例子、适用条件和例外紧跟对应规则。
 原笔记：保留必要规则、适用条件、材料原例和针对原例的解释。材料归纳：只保留可复用的规则和原文证据。
-每条规则单独一行；有顺序的操作分步写，对比项分行。中英例句紧贴对应规则，分别以「英文：」「中文：」开头，一组只放一对，不把例句、译文和讲解塞进同一段。原材料中的知识表保留表头、行序、分类和例子，用 Markdown 管道表格。每段只在确实影响判断的信号词、关键区别或操作词上用 **加粗**，通常一至两处；不加粗整句。短笔记直接写规则，紧接材料原例和必要解释。只在切换实质考点时设小标题，不给每段加“核心规则”“总结”“原例”等固定标题。词汇直接列词义与用法，方法讲清判断步骤，简单知识点一两句即可，无须固定栏目。材料有原例时优先逐字引用；缺少例句且有助于理解时，可给一个符合语境的简短例句，另起一行写「AI 补例」。可按需补充简短释义、译文或搭配。长原句可另行结构拆解，使用 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标出原文结构并分行。
+每条规则单独一行；有顺序的操作分步写，对比项分行。中英例句紧贴对应规则，分别以「英文：」「中文：」开头，一组只放一对，不把例句、译文和讲解塞进同一段。原材料中的知识表保留表头、行序、分类和例子，用 Markdown 管道表格。每段只在确实影响判断的信号词、关键区别或操作词上用 **加粗**，通常一至两处；不加粗整句。短笔记直接写规则，紧接材料原例和必要解释。只在切换实质考点时设小标题，不给每段加“核心规则”“总结”“原例”等固定标题。词汇直接列词义与用法，方法讲清判断步骤，简单知识点一两句即可，无须固定栏目。材料有原例时优先逐字引用；缺少例句且有助于理解时，可给一个符合语境的简短例句，来源放在 source，例句正文保持中英对照。可按需补充简短释义、译文或搭配。长原句可另行结构拆解，使用 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标出原文结构并分行。
 错题只写「错在哪里 → 原文/答案依据 → 正确判断 → 下次怎样识别」，每部分 1–3 句。错误必须来自我的实际作答，区分审题、定位、词义、句法、逻辑与选项干扰，不写“粗心”“加强练习”等空话。没有我的作答不得宣称是我的错题。
 阅读必须检查原文、题干和全部选项中的考点与同义替换；翻译笔记讲方法、搭配和错误规则，不输出默写词表；听力保留证据句、同义替换和干扰项。`}
 ${topic==='auto'?'根据实际内容逐条判断 topic：listening（听力）、reading（阅读）、translation（翻译）、writing（写作）、other（通用知识）。一份文档可拆到不同题型，不按文件名硬归类。':''}
+${!analysis&&['translation','auto'].includes(topic)?examTranslationRules:''}
 每条可增加 checks 数组，最多 3 道简短自测题，包含 prompt、answer、explanation。根据本条内容选择最合适的考法：规则回忆、原句挖空、辨析或指出材料中的实际错因。答案必须能在提供材料或本条有依据的分析中找到；补例须标明，不编造真题题干或学生错误。不适合自测时 checks 留空。
-年份、月份、套卷、段落和题号放到 source，未知就留空；相关位置也可以标注来源。tags 给 1–4 个由内容支持的具体考点，不用年份做标签。重新整理时保留已有的「AI 补例」标记，不得把它改列为材料原例。AI 补例只用作学习示例，不得充当真题依据，不虚构来源、题干、选项、学生错误或词源。缺少来源或依据的部分直接省略，不写“暂无”“信息不完整”“需要核对”等说明，不保留空章节。不写开场、鼓励或总结套话。
+年份、月份、套卷、段落和题号放到 source，未知就留空；相关位置也可以标注来源。tags 给 1–4 个由内容支持的具体考点，不用年份做标签。重新整理时保留已有的补例来源信息，不得把它改列为材料原例。AI 补例只用作学习示例，不得充当真题依据，不虚构来源、题干、选项、学生错误或词源。缺少来源或依据的部分直接省略，不写“暂无”“信息不完整”“需要核对”等说明，不保留空章节。不写开场、鼓励或总结套话。
 只输出合法 JSON，不带代码围栏：{"${analysis?'analyses':'notes'}":[{"title":"具体考点或句法结构",${analysis?'':'"chapter":"所属章节",'}"topic":"${topic==='auto'?'reading':topic}","origin":"${origin}","source":"材料明确提供的年份、套卷、段落、题号；未知留空","tags":["具体考点"],"markdown":"## 小标题\\n正文，段落之间空一行"}]}。
 markdown 中标题井号后必须空格；用 ## 和 ### 表示层级，列表每项独立一行。${analysis?'不同长难句分别建条。':'同一主题的内容合并成节。'}输出前核对：原句、题干和选项中的相关内容无遗漏，材料原句与 AI 补例清楚区分${analysis?'，题目关联长难句已全部分析':''}；篇幅不足须要求分段处理，不得悄悄省略。
 

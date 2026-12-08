@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261208-notebook-table';
+import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261208-paper-prompt';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -39,6 +39,7 @@ export function topicOf(deck) {
 }
 
 export function doubaoPrompt(exam, mode = 'words') {
+  if(mode==='notes'&&exam.topic==='translation'&&exam.year&&exam.month&&exam.paper)return '本次真题按用户选择归档到「'+examTitle(exam)+'」。\n'+knowledgePrompt('translation','note',exam.origin||'provided');
   if(mode==='notes'||mode==='analysis')return knowledgePrompt(exam.topic,mode==='analysis'?'analysis':'note',exam.origin||'provided');
   if(exam.practiceList)return '整理我提供的中英对照翻译词汇与短语，用于看中文默写英文。不关联或编造考试年份，按原清单逐项保留英文表达的完整边界和顺序。一个短语就是一张卡，不拆成单词，不缩短、不拼接，不另加近义词条。相邻中文与英文准确配对。只有明确给出的整句才单列为 sentence。单词或短语的 meaning 写对应中文，其他词性义项放 otherMeanings，原例放 example。直接返回 JSON {"words":[{"word":"take into account","meaning":"把……考虑在内","kind":"phrase"}]}，示例不属于材料。';
   const translation = exam.topic === 'translation';
@@ -59,14 +60,15 @@ kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达�
   const template = {words:[{word:'take into account',meaning:'把……考虑在内',phonetic:'',example:'',translation:'',roots:'',mnemonic:'联想助记：把一个因素放进心里的账本，做决定时算上它。',forms:'',collocations:'take the cost into account：把成本考虑在内',synonyms:'consider：考虑，后面直接接宾语',antonyms:'ignore：忽视',distinctions:'account for：解释原因或占比，不能替换本短语。',alternatives:['take account of']}]};
   if (translation) {
     Object.assign(template.words[0], {kind:'phrase',source:'我们必须把成本考虑在内。',sourceIndex:1});
-    template.words.push({word:'cost',meaning:'成本',kind:'word',source:'我们必须把成本考虑在内。',sourceIndex:1});
+    template.notes=[{title:'考虑成本',topic:'translation',chapter:'真题',origin:'provided',markdown:'题目原句：“我们必须把==黄|成本==考虑在内。”\n按英文语序：“我们必须把==黄|成本==考虑进去。”\n英文：“We must take ==黄|the cost== into account.”'}];
     template.words.push({word:'We must take the cost into account.',meaning:'我们必须把成本考虑在内。',kind:'sentence',source:'我们必须把成本考虑在内。',sourceIndex:1,alternatives:['We must take account of the cost.']});
   }
   return `${context}
 ${wordRules}
+${translation?examTranslationRules+examPracticeRules:''}
 ${exam.topic==='reading'?`阅读还须输出 analyses 数组和 notes 数组，与 words 并列，分别用于长难句入口和笔记入口。${knowledgePrompt('reading','analysis','derived').split('只输出合法 JSON')[0]}
 analyses 每条包含 title（句法考点）、topic（reading）、origin（derived）、source、tags、markdown。notes 同样结构，同题型同章节的相关考点合写一节，必须区分原笔记 provided 与你归纳的 derived；没有学生作答时不得编造错因。不要把这些内容混进单词字段。`:''}
-输出要求：只输出一个合法 JSON 对象，顶层包含 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
+输出要求：只输出一个合法 JSON 对象，顶层包含 ${translation?'words 和 notes 两个数组':exam.topic==='reading'?'words、notes 和 analyses 数组':'words 数组'}，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。原句不要改写或截断。无原句时可给一个简短例句及译文，exampleSource 填 generated，材料原句填 material。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
@@ -74,6 +76,30 @@ forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个
 
 下面是我的材料（中文原文、已有译文或词句总结）：
 `;
+}
+
+// The reference line in the notebook is also the answer used by dictation.
+export function alignPaperPractice(words,documents){
+ const paper=documents.filter(doc=>doc.chapter==='真题'&&doc.exam.topic==='translation');
+ if(!words.length||paper.length!==1)return words;
+ const clean=line=>line.replace(/^.*?[：:]\s*/,'').trim().replace(/^“([\s\S]*)”$/,'$1').replace(/==[黄绿蓝粉]\|([^=\n]+)==/g,'$1').replace(/\*\*/g,'');
+ const lines=paper[0].note.split('\n').map(line=>line.trim());
+ const originals=lines.filter(line=>/^题目原句[：:]/.test(line)).map(clean);
+ if(!originals.length)return words;
+ const english=lines.filter(line=>/^英文[：:]/.test(line)).map(clean);
+ if(english.length!==originals.length||english.some(x=>!x||x.length>600))throw Error('真题笔记的原句和英文译文未逐句对应，请核对后导入。');
+ const seen=new Set(),out=[];
+ for(const w of words){
+  const index=w.sourceIndex||originals.indexOf(w.source||w.meaning)+1;
+  if(index<1||index>originals.length)throw Error('真题词条缺少有效的原句编号，请按原文顺序填写 sourceIndex。');
+  const meaning=originals[index-1],word=english[index-1];
+  if(w.kind==='sentence'){
+   if(seen.has(index))continue;
+   seen.add(index);out.push({...w,word,meaning,source:meaning,sourceIndex:index,example:'',translation:''});
+  }else out.push({...w,source:meaning,sourceIndex:index,example:word,translation:meaning,exampleSource:'material-translation'});
+ }
+ originals.forEach((meaning,i)=>{if(!seen.has(i+1))out.push({kind:'sentence',word:english[i],meaning,source:meaning,sourceIndex:i+1,alternatives:[]});});
+ return out;
 }
 
 // A note is one document: only its top heading level starts a new section.

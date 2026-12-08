@@ -1,4 +1,4 @@
-import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261208-import-fix';
+import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261208-paper-prompt';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);
@@ -40,7 +40,7 @@ export function normalizeWords(rows){
   if(!r||typeof r!=='object')continue;
   const word=String(r.word??r.单词??'').trim();
   const kind=r.kind==='sentence'||/[.!?]$/.test(word)&&word.split(/\s+/).length>=6?'sentence':r.kind==='phrase'||word.includes(' ')?'phrase':'word';
-  const valid=kind==='sentence'?/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(word):/^[a-zA-Z][a-zA-Z ’'\-().]{0,99}$/.test(word);
+  const valid=kind==='sentence'?/^[a-zA-Z0-9][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(word):/^(?=.*[a-zA-Z])[a-zA-Z0-9][a-zA-Z0-9 ’'\-–—().,%]{0,149}$/.test(word);
   if(!valid){if(r.kind==='sentence')throw Error('整句答案应为 600 字符以内的英文句子，请检查格式。');continue;}
   const source=String(r.source??'').trim().slice(0,3000);
   const sourceIndex=Number.isInteger(r.sourceIndex)&&r.sourceIndex>0?r.sourceIndex:0;

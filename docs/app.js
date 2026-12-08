@@ -1,13 +1,13 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-paper-prompt';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-exam-notes';
+import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-paper-prompt';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-notebook-table';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,alignPaperPractice,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-paper-prompt';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notebook-table';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-paper-prompt';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-paper-prompt';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
 let touchPress=null;
@@ -167,7 +167,7 @@ function organizeNotebook(topic,entries){
  run.onclick=async()=>{
   run.disabled=true;const sorted=[...entries].sort((a,b)=>(noteChapter(a)+knowledgeMeta(a).tags[0]).localeCompare(noteChapter(b)+knowledgeMeta(b).tags[0],'zh'));
   const batches=[];let batch=[],chars=0;
-  for(const entry of sorted){if(batch.length&&(chars+entry.note.length>11000||batch.length>=14)){batches.push(batch);batch=[];chars=0;}batch.push(entry);chars+=entry.note.length;}
+  for(const entry of sorted){if(entry.chapter==='真题'){if(batch.length)batches.push(batch);batches.push([entry]);batch=[];chars=0;continue;}if(batch.length&&(chars+entry.note.length>11000||batch.length>=14)){batches.push(batch);batch=[];chars=0;}batch.push(entry);chars+=entry.note.length;}
   if(batch.length)batches.push(batch);
   try{
    const parts=[];for(const [index,notes] of batches.entries()){
@@ -474,7 +474,7 @@ function openKnowledgeImport(topic=activeTopic,kind='note',existing=null){
  dialog.querySelector('[data-knowledge-prompt]').onclick=()=>showPrompt(knowledgePrompt(dialog.querySelector('[name="topic"]').value,kind,dialog.querySelector('[name="origin"]').value),kind==='analysis'?'长难句提示词':'笔记提示词');
  const prepare=async(audit)=>{
   if(busy)return;const text=raw.value.trim();if(!text){status.textContent='请先粘贴材料。';raw.focus();return;}
-  const options={topic:dialog.querySelector('[name="topic"]').value,kind,origin:dialog.querySelector('[name="origin"]').value,source:dialog.querySelector('[name="source"]').value.trim()};
+  const options={exam:existing?.exam,topic:dialog.querySelector('[name="topic"]').value,kind,origin:dialog.querySelector('[name="origin"]').value,source:dialog.querySelector('[name="source"]').value.trim()};
   reset();busy=true;parse.disabled=true;ai.disabled=true;raw.readOnly=true;dialog.querySelectorAll('select,input').forEach(input=>input.disabled=true);status.textContent=audit?'正在审查格式与内容…':'正在整理格式…';
   try{
    if(audit&&!apiKey)throw Error('请先在设置保存 DeepSeek Key，或点“直接导入”预览。');
@@ -844,11 +844,12 @@ function refreshExam(part) {
  const standalone=importMode==='notes'&&!importTarget;
  $('#examTitle').textContent=standalone?'保存到'+TOPICS[$('#examTopic').value]+'笔记，标题从正文自动提取。':examTitle(selectedExam());
  const custom=$('#examTopic').value==='other';
+ $('#listPurpose option[value=words]').textContent=$('#examTopic').value==='translation'?'真题原文与解析':'词汇资料';
  $('#listPurposeField').hidden=standalone||!['translation','other'].includes($('#examTopic').value);
  for(const field of ['Year','Month','Paper','Part'])$('#exam'+field).closest('label').hidden=custom||standalone;
  $('#customTitleField').hidden=!custom||standalone;
  $('.exam-fields').classList.toggle('custom-fields',custom);
- $('#promptPurpose').textContent=$('#examTopic').value==='translation'?'词语清单保留完整短语，翻译原文可逐句整理。保存后在词本里选择默写。':$('#examTopic').value==='reading'?'覆盖原文、题干和选项。词汇、笔记与长难句一次导入，分别归档。':'提取重点词汇、材料原句和助记。课程技巧请单独导入笔记。';
+ $('#promptPurpose').textContent=$('#examTopic').value==='translation'?'选好套卷，复制提示词给豆包。真题笔记、词块和整句默写可一起导入。':$('#examTopic').value==='reading'?'覆盖原文、题干和选项。词汇、笔记与长难句一次导入，分别归档。':'提取重点词汇、材料原句和助记。课程技巧请单独导入笔记。';
  if(custom)$('#promptPurpose').textContent='支持词表和中英对照短语。导入后可背词、速刷或看中文默写。';
  if(!$('#noteSample').hidden) renderNoteSample();
 }
@@ -960,7 +961,7 @@ function saveImport(completeOnly){
   if(importTarget&&deck)deck.updatedAt=now;
   for(const word of words){
    const existing=deck.words.find(item=>item.word.toLowerCase()===word.word.toLowerCase()
-    &&(item.source||'')===(word.source||'')&&(item.sourceIndex||0)===(word.sourceIndex||0));
+    &&(item.source||'')===(word.source||'')&&(item.sourceIndex||0)===(word.sourceIndex||0)) || (word.kind==='sentence'&&draftDocuments.some(n=>n.chapter==='真题')&&deck.words.find(item=>item.kind==='sentence'&&item.sourceIndex===word.sourceIndex&&item.meaning===word.meaning));
    if(existing){
     if(!existing.meaning)existing.meaning=word.meaning;
     existing.otherMeanings=additionalMeanings(existing.meaning,existing.otherMeanings,word.meaning,word.otherMeanings);
@@ -980,7 +981,18 @@ function saveImport(completeOnly){
    if(combined.length>50000) throw Error('合并后的笔记超过 5 万字，请先编辑原笔记。');
    deck.note=combined; deck.noteAt=now;
   }
-  let firstDocument;for(const document of draftDocuments){const matching=next.decks.find(item=>!item.deleted&&isNotebook(item)&&item.title===document.title&&item.note===document.note&&item.noteKind===document.noteKind&&topicOf(item)===topicOf(document));const id=matching?.id||(document.noteKind==='analysis'?'analysis:':'note:')+crypto.randomUUID();if(!firstDocument)firstDocument=id;if(!matching)next.decks.push({...document,source:document.source||(exam.topic==='other'?'':title),id,createdAt:now,updatedAt:now,noteAt:now});}
+  let firstDocument;
+  for(const document of draftDocuments){
+   const paper=deck&&document.chapter==='真题'&&exam.topic==='translation';
+   const matching=next.decks.find(item=>!item.deleted&&isNotebook(item)&&
+    ((paper&&item.id===deck.linkedNoteId&&item.chapter==='真题'&&item.exam?.year===document.exam.year&&item.exam?.month===document.exam.month&&item.exam?.paper===document.exam.paper&&draftDocuments.filter(n=>n.chapter==='真题').length===1)||
+     (item.title===document.title&&item.note===document.note&&item.noteKind===document.noteKind&&topicOf(item)===topicOf(document))));
+   const id=matching?.id||(document.noteKind==='analysis'?'analysis:':'note:')+crypto.randomUUID();
+   firstDocument??=id;
+   if(!matching)next.decks.push({...document,source:document.source||(exam.topic==='other'?'':title),id,createdAt:now,updatedAt:now,noteAt:now});
+   else if(paper)Object.assign(matching,document,{updatedAt:now,noteAt:now});
+   if(paper){deck.linkedNoteId=id;deck.updatedAt=now;}
+  }
   if(!persist(next))return;
   if(missing.length){
    importTarget=deck.id;draftDocuments=[];draftNote='';$('#rawNote').value='';
@@ -1024,9 +1036,9 @@ $('#parse').onclick=()=>{
   const imported=splitImport(input);
   let words=[];
   if(imported.wordText.trim() && imported.wordText!=='[]') words=parseText(imported.wordText);
-  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note'}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText;
+  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note',exam:selectedExam()}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText;
   if(!words.length&&!draftDocuments.length&&!draftNote&&!$('#rawNote').value.trim()&&!importTarget) throw Error('请粘贴词汇或笔记。');
-  parsedSource=input; preview(words);
+  parsedSource=input; preview(alignPaperPractice(words,draftDocuments));
   status('已整理，请检查后保存。',false);
  }catch(error){status(error.message);}
 };
@@ -1058,7 +1070,14 @@ $('#aiParse').onclick=async()=>{
   const entries=numberedEntries(imported.wordText,numbered);
   const progress=(done,total)=>status(`DeepSeek 已整理 ${done} / ${total} 批`,false,false);
   let words=[];
-  if(entries){
+  const exam=selectedExam(),paperImport=exam.topic==='translation'&&!exam.practiceList;
+  if(paperImport&&imported.documents?.some(n=>n.chapter==='真题')&&imported.wordText!=='[]'){
+   words=parseText(imported.wordText);
+  }else if(paperImport&&!numbered&&!/^\s*[\[{]/.test(imported.wordText)&&!imported.documents?.length){
+   status('正在整理翻译笔记和同版默写…',false);
+   const result=await requestWords('归档套卷：'+examTitle(exam)+'\n'+imported.wordText,'examTranslation');
+   words=result.words;imported.documents=result.notes;
+  }else if(entries){
    // Associate by the source entry; edited or removed preview rows stay as the user left them.
    if(!draft.length){draft=numbered.map(row=>({...row}));parsedSource=input;}
    const originals=new Map(draft.map(row=>[row.word.toLowerCase(),row]));
@@ -1088,7 +1107,7 @@ $('#aiParse').onclick=async()=>{
     words=preserveInputExamples(words,known);
    }
   }
-  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note'}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText; parsedSource=input; preview(words.length?normalizeWords(words):[]);
+  draftDocuments=[...normalizeKnowledge(imported.documents||[],{topic:$('#examTopic').value,kind:'note',exam:selectedExam()}),...normalizeKnowledge(imported.analyses||[],{topic:$('#examTopic').value,kind:'analysis',origin:'derived'})];draftNote=draftDocuments.length?'':imported.noteText; parsedSource=input; preview(words.length?alignPaperPractice(normalizeWords(words),draftDocuments):[]);
   status('整理完成，请核对 AI 补充内容。',false);
  }catch(error){if(draft.length)preview(draft);status((error.name==='TimeoutError'?'整理超时。':error.message)+(draft.length?' 已识别的词表仍可保存。':'')+(batchCache.parts.size?' 再点 DeepSeek 会继续已完成的进度。':''));}
  finally{

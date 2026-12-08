@@ -85,10 +85,10 @@ assert.match(wordsPrompt,/逐句覆盖全部原文/);
 // The actual JSON example must round-trip through the same importer used by the UI.
 const promptExample=wordsPrompt.slice(wordsPrompt.indexOf('{'),wordsPrompt.lastIndexOf('}')+1);
 const promptParsed=JSON.parse(promptExample);
-assert.deepEqual(Object.keys(promptParsed),['words']);
+assert.deepEqual(Object.keys(promptParsed),['words','notes']);
 const exampleWord=parseText(promptExample)[0];
 assert.equal(exampleWord.example,'');assert.equal(exampleWord.translation,'');assert(exampleWord.mnemonic);
-assert.match(wordsPrompt,/exampleSource 填 generated/);assert.match(notesPrompt,/AI 补例/);assert(!notesPrompt.includes('2025年'));
+assert.match(wordsPrompt,/exampleSource 填 generated/);assert.match(notesPrompt,/AI 补例/);assert.match(notesPrompt,/2025年12月 · 第2套/);
 assert(spellingMatches('take account of',exampleWord.alternatives));
 assert.match(notesPrompt,/保留我或老师明确提供的观点/);
 assert.match(notesPrompt,/原例和限制条件/);
@@ -526,3 +526,16 @@ assert.deepEqual(paired,[{example:[{lang:'en',text:'It cleared up.'},{lang:'zh-C
 assert.deepEqual(noteReadingParts(['| 分类 | 举例 |','| --- | --- |','| 时间 | by 2035 |','表后说明']),[
  {table:{headers:['分类','举例'],rows:[['时间','by 2035']]}},{text:'表后说明'}
 ]);
+
+const {alignPaperPractice,splitImport:splitPaper}=await import('../public/study-data.js');
+const paperSample=splitPaper(promptExample);
+const paperDocs=normalizeKnowledge(paperSample.documents,{topic:'translation',exam:translationExam});
+assert.equal(paperDocs[0].title,'2025年12月 · 第2套 · 考虑成本');assert.equal(paperDocs[0].pinned,true);
+const aligned=alignPaperPractice(parseText(paperSample.wordText).map(w=>w.kind==='sentence'?{...w,word:'A different answer.'}:w),paperDocs);
+assert.equal(aligned.find(w=>w.kind==='sentence').word,'We must take the cost into account.');
+assert.equal(aligned[0].example,'We must take the cost into account.');
+assert.equal(normalizeWords([{word:'at an altitude of 400 to 450 kilometers',kind:'phrase',meaning:'在该高度'}]).length,1);
+const dsPaper=await organizeDirect({mode:'examTranslation',text:'一份翻译材料',key:'test-key-12345',model:'model'},async(url,opts)=>{
+ assert.match(JSON.parse(opts.body).messages[0].content,/按英文语序/);return gradeResponse(promptParsed);
+});
+assert.equal(dsPaper.notes.length,1);assert.equal(dsPaper.words.length,2);
