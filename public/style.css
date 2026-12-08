@@ -273,3 +273,8 @@ button:where(:not(.recall-page *)):focus-visible,summary:where(:not(.recall-page
 
 .recall-page *,.recall-page *::before,.recall-page *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 .recall-page button:enabled:active:where(:not(.speak,#speakExample)){filter:brightness(.97)}
+
+.quick-definitions{margin:10px 0 14px;padding:12px 2px;border-block:1px solid #dce6df}
+.quick-definition-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;color:#456454;font-size:13px}
+.quick-definition-heading span{font-size:12px;font-weight:500}
+.quick-definitions .dictionary-senses{font-size:17px}

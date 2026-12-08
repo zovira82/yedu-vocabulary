@@ -1050,8 +1050,9 @@ function renderQuick(current,queued,newCard){
  const quiz=current.quick==='quiz'&&current.answers.length>1;
  $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${quiz?'选义速刷':'卡片速刷'} · ${current.done+1} / ${current.initial}</span><button class="text" id="openStudySettings">设置</button></div>
  <div class="quick-content"><div class="wordcenter"><h1 class="word">${esc(word.word)}</h1><div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div></div>
- ${quiz?`<div class="quiz-options">${current.answers.map((m,i)=>`<button class="secondary" data-answer="${i}" data-verdict="${current.revealed?(m===word.meaning?'right':i===current.picked?'wrong':''):''}" ${current.revealed?'disabled':''}>${esc(m)}${current.revealed&&m===word.meaning?' ✓':current.revealed&&i===current.picked?' ×':''}</button>`).join('')}</div>`:''}
- ${current.revealed?meaningsHtml(word):''}</div><div class="studycontrols">${!quiz||current.revealed?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':'查看释义'}</button>`:''}</div></section>`;
+ ${current.revealed?`<section class="quick-definitions" aria-label="完整释义"><div class="quick-definition-heading"><strong>完整释义</strong>${quiz?`<span>${current.answers[current.picked]===word.meaning?'✓ 选对了':'需再记一遍'}</span>`:''}</div><div id="quickMeanings">${meaningsHtml(word)}</div></section>`:''}
+ ${quiz?`<div class="quiz-options">${current.answers.map((m,i)=>`<button class="secondary" data-answer="${i}" data-verdict="${current.revealed?(m===word.meaning?'right':i===current.picked?'wrong':''):''}" ${current.revealed?'disabled':''}>${esc(m)}${current.revealed&&m===word.meaning?' ✓':current.revealed&&i===current.picked?' ×':''}</button>`).join('')}</div>`:''}</div><div class="studycontrols">${!quiz||current.revealed?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':'查看释义'}</button>`:''}</div></section>`;
+ if(current.revealed&&!word.otherMeanings)void enrichStudyWord(word);
  $('#exitStudy').onclick=exitReview;$('#openStudySettings').onclick=()=>openStudySettings(word);
  $('#speakWord').onclick=()=>speak(word.word,true);
  if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,true,true);
@@ -1143,6 +1144,7 @@ async function enrichStudyWord(word){
   if(!persist(next))return;
   studyFailures.delete(identity);
   if(session?.queue[0]?.id!==word.id||session.queue[0].deckId!==word.deckId)return;
+  if($('#quickMeanings'))$('#quickMeanings').innerHTML=meaningsHtml(item);
   if($('#studyRetry'))$('#studyRetry').hidden=true;
   if($('#studyExample')){
    $('#studyMeanings').innerHTML=meaningsHtml(item);
@@ -1162,7 +1164,7 @@ async function enrichStudyWord(word){
   loadingStudyWord=false;
   // A fast learner may already be several cards ahead. Only fetch the card now on screen.
   const latest=session?.queue[0];
-  if(latest&&$('.wordstage')&&(latest.id!==word.id||latest.deckId!==word.deckId)){
+  if(latest&&($('.wordstage')||$('#quickMeanings')&&!latest.otherMeanings)&&(latest.id!==word.id||latest.deckId!==word.deckId)){
    const saved=activeDecks().find(d=>d.id===latest.deckId)?.words.find(w=>w.id===latest.id&&!w.deleted&&!w.suspended);
    if(saved)void enrichStudyWord({...latest,...saved});
   }
