@@ -455,3 +455,12 @@ assert(localGrade({word:'Take into account'},'TAKE INTO ACCOUNT').passed);
 assert(!localGrade({word:'protect'},'preserve').passed);
 const withSuggestions=await gradeTranslation(gradeArgs,async()=>gradeResponse({...approved,expressions:[{english:'safeguard',usage:'强调保护。'},{}]}));
 assert.deepEqual(withSuggestions.expressions,[{english:'safeguard',usage:'强调保护。'}]);
+
+const casingIssue={original:'PROTECT',correction:'protect',reason:'不需要全大写。',knowledge:'请用小写。'};
+const onlyCase=await gradeTranslation(gradeArgs,async()=>gradeResponse({...rejected,summary:'注意大小写。',errors:[casingIssue]}));
+assert.equal(onlyCase.passed,true);
+assert.deepEqual(onlyCase.errors,[]);
+const mixedCase=await gradeTranslation(gradeArgs,async()=>gradeResponse({...rejected,summary:'注意大小写。主谓不一致。',errors:[casingIssue,...rejected.errors]}));
+assert.equal(mixedCase.passed,false);
+assert.equal(mixedCase.summary,'主谓不一致。');
+assert.deepEqual(mixedCase.errors,rejected.errors);
