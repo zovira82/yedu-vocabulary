@@ -134,7 +134,9 @@ export function schedule(card,grade,now=Date.now()){
  const interval=grade==='again'?10/1440:grade==='hard'||!card.reviews||card.hadFailure?1:Math.max(2,Math.round((Number(card.interval)||1)*2.5));
  return {...card,reviews:(card.reviews||0)+1,interval,due:now+interval*86400000,lastGrade:grade};
 }
-export function recognize(card,grade,hinted=false){
- const success=grade==='easy'?2:grade==='good'&&!hinted?(card.sessionSuccess||0)+1:0;
+export function recognize(card,grade,hinted=false,review=false){
+ const recalled=grade==='good'&&!hinted;
+ const familiar=review&&recalled&&!card.hadFailure;
+ const success=grade==='easy'||familiar?2:recalled?(card.sessionSuccess||0)+1:0;
  return {...card,sessionSuccess:Math.min(success,2),encounters:(card.encounters||0)+1,hadFailure:!!card.hadFailure||grade!=='good'||hinted,pending:success<2};
 }

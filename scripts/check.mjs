@@ -37,6 +37,18 @@ let learning=recognize({},'good');assert.equal(learning.pending,true);assert.equ
 learning=recognize(learning,'again');assert.equal(learning.sessionSuccess,0);
 learning=recognize(learning,'good',true);assert.equal(learning.sessionSuccess,0);
 learning=recognize(recognize(learning,'good'),'good');assert.equal(learning.pending,false);
+const knownReview=recognize({reviews:3,interval:4},'good',false,true);
+assert.equal(knownReview.pending,false);
+assert.equal(schedule(knownReview,'good',0).interval,10);
+for(const [grade,hinted] of [['again',false],['hard',true],['good',true]]){
+ const missed=recognize({reviews:3,interval:4},grade,hinted,true);
+ const retry=recognize(missed,'good',false,true);
+ assert(missed.pending&&retry.pending);
+ const passed=recognize(retry,'good',false,true);
+ assert.equal(passed.pending,false);
+ assert.equal(schedule(passed,'good',0).interval,1);
+}
+assert.equal(startQueue([{hadFailure:true}],true)[0].hadFailure,false);
 assert.equal(recognize({},'easy').pending,false);assert.equal(schedule({...learning,reviews:1,interval:4},'good',0).due,86400000);
 assert.equal(normalizeWords([{word:'scenario',meaning:'情景',ai:true}])[0].ai,true);
 const req=(body,origin='http://localhost')=>new Request('http://localhost/api/organize',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});

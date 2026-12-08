@@ -161,7 +161,7 @@ export function studyWords(words, mode = 'new', deckId, startId, now = Date.now(
 }
 
 export function startQueue(words, manual = false) {
-  return words.map(word => manual ? {...word, sessionSuccess: 0} : word);
+  return words.map(word => manual ? {...word, sessionSuccess: 0, hadFailure:false} : word);
 }
 
 export function advanceQueue(session, word, finished, skipped) {

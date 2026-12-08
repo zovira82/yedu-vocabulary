@@ -3,11 +3,11 @@ import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspa
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-workspace';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-workspace';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-workspace';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-review';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
 import {loadApiSettings,saveApiSettings} from './settings.js';
 import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-workspace';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-workspace';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-review';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
 let touchPress=null;
@@ -1282,7 +1282,7 @@ function renderReview(newCard=false) {
  $('#openStudySettings').onclick=()=>openStudySettings(word);
  if(shown){
   $('#nextWord').onclick=nextWord;
-  $('#correct').onclick=()=>{current.grade=current.grade==='good'?'again':'good';current.hint=false;renderReview();};
+  $('#correct').onclick=()=>{current.grade=current.grade==='good'?'again':'good';renderReview();};
   if($('#speakExample')) $('#speakExample').onclick=()=>speak(word.example,false);
  }else{
   $('#unknown').onclick=()=>reveal('again'); $('#known').onclick=()=>reveal(current.hint?'hard':'good');
@@ -1312,7 +1312,7 @@ async function nextWord() {
   const next=structuredClone(data);
   const item=next.decks.find(deck=>deck.id===word.deckId).words.find(item=>item.id===word.id);
   const skipped=current.grade==='easy';
-  const progress=recognize(current.manual?word:item,current.grade,current.hint);
+  const progress=recognize(current.manual?word:item,current.grade,current.hint,current.manual||word.reviewsAtStart);
   const finished=!progress.pending;
   if(!current.manual&&!skipped){
    Object.assign(item,progress);
@@ -1328,7 +1328,7 @@ async function nextWord() {
   const stage=$('.wordstage');
   if(stage&&!reduced()) await stage.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-12px)'}],{duration:100,easing:'ease-in'}).finished.catch(()=>{});
   if(session!==current)return;
-  const nextWord={...word,...item,sessionSuccess:current.manual?progress.sessionSuccess:item.sessionSuccess};
+  const nextWord={...word,...item,sessionSuccess:current.manual?progress.sessionSuccess:item.sessionSuccess,hadFailure:current.manual?progress.hadFailure:item.hadFailure};
   advanceQueue(current,nextWord,finished,skipped);
   current.revealed=false;current.hint=false;
   renderReview(true);
