@@ -519,3 +519,10 @@ assert.equal(mixedBundle.documents[0].markdown,'第一行\n第二行');
 assert.equal(normalizeWords([{word:'chronically',meaning:' ',meanings:['长期地','持续地']}])[0].meaning,'长期地');
 assert.equal(normalizeWords([{word:'chronically',translation:'她长期缺觉。'}])[0].meaning,'');
 assert.throws(()=>parseText('{"words":[{"word":"chronically"'),/JSON 不完整/);
+
+const {noteReadingParts}=await import('../public/knowledge.js');
+const paired=noteReadingParts(['中文：天晴了。','英文：It cleared up.','- 保留这一行']);
+assert.deepEqual(paired,[{example:[{lang:'en',text:'It cleared up.'},{lang:'zh-CN',text:'天晴了。'}]},{text:'- 保留这一行'}]);
+assert.deepEqual(noteReadingParts(['| 分类 | 举例 |','| --- | --- |','| 时间 | by 2035 |','表后说明']),[
+ {table:{headers:['分类','举例'],rows:[['时间','by 2035']]}},{text:'表后说明'}
+]);

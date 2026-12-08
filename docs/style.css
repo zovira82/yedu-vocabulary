@@ -389,4 +389,44 @@ body:has(.note-flow)>header {display:none}
 .flow-example::before,.flow-entry .doc-example::before {width:3px}
 .flow-entry .doc-warning :is(h3,h4,h5) {padding:1px 4px;background:#ffe0c8;box-shadow:inset 0 -2px #fb855e}
 .flow-entry .doc-block strong {color:#432c96;background:linear-gradient(transparent 65%,#e0d1ff 65%)}
-.chapter-index.unified-topic button {display:flex;justify-content:space-between;color:#5134ac;font-size:15px;font-weight:600}
+#chapterIndex {margin-top:10px}
+.chapter-item {background:white;border-bottom:1px solid #d9e5df}
+.chapter-item:first-child {border-top:1px solid #d9e5df}
+.chapter-open,.chapter-hit {width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;background:transparent;color:#193f37}
+.chapter-open {min-height:47px;padding:10px 12px;font-size:15px;font-weight:600}
+.chapter-open span:last-child {color:#568675;font-size:21px;line-height:1}
+.chapter-hit {min-height:36px;padding:6px 16px 8px 24px;color:#43565c;font-size:13px}
+.chapter-open:is(:hover,:focus-visible),.chapter-hit:is(:hover,:focus-visible) {background:#e5f5ed}
+.note-flow {--ink:#263830;--teal:#186451}
+.note-flow .doc-bar {background:#175440;border-color:#175440}
+.note-flow #docLocation {color:#d9f4e9}
+.note-flow .doc-bar :is(.text,.doc-toggle):is(:hover,:focus-visible) {background:#28694f}
+.note-flow .doc-sidebar {background:#f4f8f5}
+.note-flow .doc-link[aria-current=page] {background:#d9f1e5;color:#144c38;box-shadow:inset 3px 0 #2e9469}
+.note-flow .doc-paper {background:white;min-width:0}
+.flow-heading h2 {color:#19503c;font-size:17px}
+.flow-entry .doc-block :is(h3,h4,h5) {color:#385d83;margin-top:16px}
+.flow-entry .doc-block strong {color:#264432;background:linear-gradient(transparent 64%,#ffe18b 64%)}
+.flow-entry .doc-block .note-pair {margin:8px 0 12px;border:0;border-left:3px solid #65a8cf;background:#eff7fc;padding:7px 11px}
+.flow-entry .note-pair p[lang=en] {color:#244b68;line-height:1.55}
+.flow-entry .note-pair p[lang=zh-CN] {color:#465955;font-size:13px}
+.flow-entry .note-pair p+p {margin-top:3px}
+.note-table-scroll {max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin:8px 0 16px}
+.note-table {width:100%;min-width:30rem;border-collapse:collapse;font-size:13px;line-height:1.5;color:#25372e}
+.note-table :is(th,td) {border:1px solid #fff;padding:5px 7px;text-align:left;vertical-align:middle;white-space:normal;word-break:normal}
+.note-table thead th {background:#f3bf4a;color:#3c3018;font-weight:650}
+.note-table tbody {background:#f0f5f2}
+.note-table.banded tbody:nth-of-type(7n+1) {background:#d4e8f9}
+.note-table.banded tbody:nth-of-type(7n+2) {background:#ffe0c9}
+.note-table.banded tbody:nth-of-type(7n+3) {background:#cceecb}
+.note-table.banded tbody:nth-of-type(7n+4) {background:#eed8ed}
+.note-table.banded tbody:nth-of-type(7n+5) {background:#deefd0}
+.note-table.banded tbody:nth-of-type(7n+6) {background:#ffeb81}
+.note-table.banded tbody:nth-of-type(7n+7) {background:#e0e4e2}
+.note-table.banded th[scope=rowgroup] {text-align:center;white-space:nowrap}
+.flow-entry .note-table .lookup-word {font:inherit;color:inherit}
+
+
+.flow-entry .doc-block:has(> .note-table-scroll) > :is(h3,h4,h5) {margin-bottom:0;padding:6px 10px;background:#205640;color:#fff;font-size:13px}
+.flow-entry .doc-block :is(h3,h4,h5)+.note-table-scroll {margin-top:0}
+.note-table.banded th[scope=rowgroup] {color:#25372e;font-weight:600}

@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261208-keywords';
+import {knowledgePrompt} from './knowledge.js?v=20261208-notebook-table';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',

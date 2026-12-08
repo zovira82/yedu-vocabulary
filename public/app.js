@@ -1,12 +1,12 @@
 import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-keywords';
+import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-notebook-table';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-keywords';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-notebook-table';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-keywords';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notebook-table';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
@@ -224,10 +224,8 @@ function readNotebook(topic='all',focusId=''){
     $('#chapterIndex').innerHTML=readerGroups.map(ch=>{
      const items=catalog.filter(({n,chapter,meta})=>chapter===ch&&[ch,n.title,n.note,n.source,...meta.tags,...meta.years].join(' ').toLowerCase().includes(query));
      if(!items.length)return '';
-     if(ch==='从句翻译')return `<div class="chapter-index unified-topic"><button data-index-note="${esc(items[0].n.id)}">从句翻译 <span aria-hidden="true">›</span></button></div>`;
-     const topics=new Map();
-     for(const {n,meta} of items){const key=meta.tags[0]||'';if(!topics.has(key))topics.set(key,[]);topics.get(key).push(n);}
-     return `<details class="chapter-index" open><summary>${esc(ch)} <button class="chapter-read" data-index-note="${esc(items[0].n.id)}">连续阅读</button></summary>${[...topics].map(([tag,docs])=>`${tag?`<h3>${esc(tag)}</h3>`:''}${docs.map(n=>`<button data-index-note="${esc(n.id)}">${esc(n.title)}${n.source?`<small>${esc(n.source)}</small>`:''}</button>`).join('')}`).join('')}</details>`;
+     const results=query?items.map(({n})=>`<button class="chapter-hit" data-index-note="${esc(n.id)}">${esc(n.title)}</button>`).join(''):'';
+     return `<div class="chapter-item"><button class="chapter-open" data-index-note="${esc(items[0].n.id)}"><span>${esc(ch)}</span><span aria-hidden="true">›</span></button>${results}</div>`;
     }).join('')||'<p class="doc-empty">没有找到匹配的笔记。</p>';
    }
    $('#chapterIndex').onclick=e=>{const button=e.target.closest('[data-index-note]');if(button){e.preventDefault();readNotebook(topic,button.dataset.indexNote);}};
@@ -241,11 +239,25 @@ function notebook(topic='all',category='all',kind='note'){
  return kind==='analysis'?openReader(topic,'',true):readNotebook(topic);
 }
 
+function noteTable({headers,rows},title){
+ const grouped=headers[0]==='序号'&&headers[1]==='分类';
+ const bodies=[];
+ for(const row of rows){
+  const last=bodies.at(-1);
+  if(grouped&&last&&last[0][0]===row[0]&&last[0][1]===row[1])last.push(row);
+  else bodies.push([row]);
+ }
+ const html=bodies.map(group=>'<tbody>'+group.map((row,i)=>'<tr>'+row.map((cell,col)=>{
+  if(grouped&&col<2)return i?'':'<th scope="rowgroup" rowspan="'+group.length+'">'+knowledgeInline(cell)+'</th>';
+  return '<td>'+knowledgeInline(cell)+'</td>';
+ }).join('')+'</tr>').join('')+'</tbody>').join('');
+ return `<div class="note-table-scroll" role="region" aria-label="${esc(title||'笔记表格')}" tabindex="0"><table class="note-table ${grouped?'banded':''}"><thead><tr>${headers.map(h=>`<th scope="col">${knowledgeInline(h)}</th>`).join('')}</tr></thead>${html}</table></div>`;
+}
 function readerSection(block,index,analysis){
  const title=block.title,translation=analysis&&/中文含义|中文译文|^译文$/.test(title);
  const kind=/^(?:英文)?原句$/.test(title)?'original':/结构拆解|主干/.test(title)?'syntax':/易错|易误读|陷阱/.test(title)?'warning':/题目依据|一句话技巧|怎么判断/.test(title)?'rule':'text';
  const level=Math.min(5,Math.max(3,block.level+1)),heading=title?`<h${level}>${knowledgeInline(title)}</h${level}>`:'';
- const body=block.lines.map(line=>line.trim()).filter(Boolean).map(line=>{
+ const renderLine=line=>{
   const bullet=/^[-*•] +/.test(line),quote=/^>\s?/.test(line);
   const text=line.replace(/^[-*•] +|^>\s?/,'');
   if(analysis&&kind==='syntax'){
@@ -260,6 +272,12 @@ function readerSection(block,index,analysis){
   const expression=bullet&&text.match(/^([a-zA-Z][a-zA-Z\s’'/.…-]*?)\s*(?=[\u3400-\u9fff])/);
   const content=expression?`<b class="doc-term" lang="en">${lookupHtml(expression[1].trim())}</b> ${knowledgeInline(text.slice(expression[0].length))}`:knowledgeInline(text);
   return `<p class="${bullet?'doc-bullet':quote?'doc-quote':''}">${content}</p>`;
+ };
+ const parts=analysis?block.lines.filter(line=>line.trim()).map(line=>({text:line.trim()})):noteReadingParts(block.lines);
+ const body=parts.map(part=>{
+  if(part.table)return noteTable(part.table,title);
+  if(part.example)return `<blockquote class="note-pair">${part.example.map(({lang,text})=>`<p lang="${lang}">${knowledgeInline(text)}</p>`).join('')}</blockquote>`;
+  return renderLine(part.text);
  }).join('').replace(/<\/button>(?=[.,;:!?])/g,'</button>&#8288;');
  return `<section id="doc-section-${index}" class="doc-block doc-${kind}" tabindex="-1">${translation?`<details><summary>查看译文</summary>${body}</details>`:heading+body}</section>`;
 }
@@ -309,7 +327,16 @@ function openReader(topic='all',focusId='',analysis=false){
   const groups=new Map();for(const n of visible){const group=groupName(n);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(n);}
   const sections=note?readingSections(note.note,analysis):[];
   const outline=analysis&&sections.map((b,i)=>b.title&&b.title!==note.title?`<button class="doc-anchor depth-${Math.min(b.level,4)}" data-jump="${i}">${esc(b.title)}</button>`:'').join('');
-  tree.innerHTML=[...groups].map(([label,items])=>!analysis&&label==='从句翻译'?`<button class="doc-link" data-read="${esc(items[0].id)}" data-unified="true" aria-current="${groupName(note)===label?'page':'false'}">从句翻译</button>`:`<details open class="doc-group"><summary>${esc(label)}${analysis?` <small>${items.length}</small>`:''}</summary>${items.map(n=>`<button class="doc-link" data-read="${esc(n.id)}" aria-current="${selected===n.id?'page':'false'}">${esc(n.title)}</button>${selected===n.id&&outline?`<div class="doc-outline">${outline}</div>`:''}`).join('')}</details>`).join('');
+  if(analysis){
+   tree.innerHTML=[...groups].map(([label,items])=>`<details open class="doc-group"><summary>${esc(label)}${analysis?` <small>${items.length}</small>`:''}</summary>${items.map(n=>`<button class="doc-link" data-read="${esc(n.id)}" aria-current="${selected===n.id?'page':'false'}">${esc(n.title)}</button>${selected===n.id&&outline?`<div class="doc-outline">${outline}</div>`:''}`).join('')}</details>`).join('');
+  }else{
+   const filtered=!!(query||tag||year);
+   tree.innerHTML=readerGroups.filter(label=>groups.has(label)).map(label=>{
+    const items=groups.get(label);
+    const links=filtered?items.map(n=>`<button class="doc-anchor" data-read="${esc(n.id)}" aria-current="${n.id===selected?'page':'false'}">${esc(n.title)}</button>`).join(''):'';
+    return `<button class="doc-link" data-chapter="${esc(label)}" data-read="${esc(items[0].id)}" aria-current="${groupName(note)===label?'page':'false'}">${esc(label)}</button>${links}`;
+   }).join('');
+  }
   $('#docLocation').textContent=note?groupName(note):'';
   if(!note){paper.onscroll=null;paper.innerHTML='<p class="doc-empty">没有符合条件的内容。</p>';return;}
   if(!analysis){
@@ -321,18 +348,18 @@ function openReader(topic='all',focusId='',analysis=false){
     const content=blocks.map((b,i)=>{
      const title=b.title.trim(),example=/^(?:材料)?(?:原例|例句|示例|原句)$/.test(title);
      const redundant=title===n.title||unified&&/^(核心总规则|核心翻译方法|分情况翻译规则|语序判定标准|原句解析)$/.test(title)||/^(?:核心规则|核心要点|正文|核心内容|笔记内容)$/.test(title);
-     const lines=b.lines.map(line=>emphasizeNoteLine(line,meta.get(n.id).tags,unified));
+     const lines=b.lines.map(line=>line.trim().startsWith('|')?line:emphasizeNoteLine(line,meta.get(n.id).tags,unified));
      const section=readerSection({...b,title:example||redundant?'':title,lines},'note-'+position+'-'+i,false);
-     return example?`<div class="flow-example">${section}</div>`:section;
+     return section;
     }).join('');
-    return `<article class="flow-entry" data-entry="${esc(n.id)}">${unified?`<p class="flow-subtopic">${esc(compactTitle||n.title)}</p>`:`<div class="flow-heading"><h2>${esc(n.title)}</h2></div>`}${content}${noteChecks(n)}
+    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading"><h2>${esc(unified?compactTitle||n.title:n.title)}</h2></div>${content}${noteChecks(n)}
      ${n.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(n.source)}</p></details>`:''}
      ${originalNotes(n)}</article>`;
    }).join('');
    const articles=[...paper.querySelectorAll('[data-entry]')];
    function mark(id){
     selected=id;
-    tree.querySelectorAll('[data-read]').forEach(b=>b.setAttribute('aria-current',(b.dataset.read===id||b.dataset.unified&&chapter.some(n=>n.id===id)&&readingGroup(note)==='从句翻译')?'page':'false'));
+    tree.querySelectorAll('[data-read]').forEach(b=>b.setAttribute('aria-current',(b.dataset.chapter?b.dataset.chapter===groupName(note):b.dataset.read===id)?'page':'false'));
     const route={page,topic,focusId:id};renderedRoute=route;history.replaceState({...history.state,route},'','#'+new URLSearchParams(route));
    }
    const target=articles.find(a=>a.dataset.entry===note.id);
