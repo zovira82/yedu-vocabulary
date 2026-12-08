@@ -3,11 +3,11 @@ import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspa
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-notes-index';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-review';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-import-fix';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
 import {loadApiSettings,saveApiSettings} from './settings.js';
 import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notes-index';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-review';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
 let touchPress=null;
@@ -795,7 +795,7 @@ function openImport(exam = {}, target = null, mode = 'words') {
  $('#customTitle').value=exam.title||'';
  $('#listPurpose').value=exam.practiceList?'phrases':'words';
  refreshExam(exam.part || '');
- $('#parse').textContent=target?'确认归档':'直接解析词表';
+ $('#parse').textContent='直接解析词表';
  showAppDialog($('#importDialog'));
 }
 
@@ -835,12 +835,25 @@ $('#rawNote').addEventListener('input',()=>{
  if(importMode!=='notes' && !$('#preview').innerHTML && !$('#raw').value.trim()) $('#confirmImport').hidden=!$('#rawNote').value.trim();
 });
 
-$('#confirmImport').onclick=()=>{
+$('#confirmImport').onclick=()=>saveImport(false);
+function saveImport(completeOnly){
  try {
   const notesOnly=importMode==='notes';
   if(!notesOnly && $('#raw').value.trim() && parsedSource!==$('#raw').value) throw Error('请先解析词表。');
-  const words=!notesOnly && draft.length?normalizeWords(draft):[];
-  if(words.some(word=>!word.meaning)) throw Error('请为每个词填写释义。');
+  const normalized=!notesOnly && draft.length?normalizeWords(draft):[];
+  const missing=normalized.filter(word=>!word.meaning),words=normalized.filter(word=>word.meaning);
+  if(missing.length&&(!completeOnly||!words.length)){
+   const index=normalized.indexOf(missing[0]);
+   preview(normalized,Math.floor(index/30));
+   status(`第 ${index+1} 项「${missing[0].word}」缺少中文释义，共 ${missing.length} 项待补。`,true,false);
+   const field=$('#preview').querySelector(`[data-index="${index}"][data-field="meaning"]`);
+   field.setAttribute('aria-invalid','true');field.placeholder='填写中文释义';field.focus();field.scrollIntoView({block:'center'});
+   if(words.length){
+    const partial=document.createElement('button');partial.className='secondary';partial.textContent=`先保存完整的 ${words.length} 项`;
+    partial.onclick=()=>saveImport(true);field.closest('td').append(partial);
+   }
+   return;
+  }
   const pasted=$('#rawNote').value.trim();
   const note=[notesOnly?'':draftNote,splitImport(pasted).noteText || pasted].filter(Boolean).join('\n\n');
   if(note.length>50000) throw Error('笔记超过 5 万字，请拆开保存。');
@@ -880,6 +893,11 @@ $('#confirmImport').onclick=()=>{
   }
   let firstDocument;for(const document of draftDocuments){const matching=next.decks.find(item=>!item.deleted&&isNotebook(item)&&item.title===document.title&&item.note===document.note&&item.noteKind===document.noteKind&&topicOf(item)===topicOf(document));const id=matching?.id||(document.noteKind==='analysis'?'analysis:':'note:')+crypto.randomUUID();if(!firstDocument)firstDocument=id;if(!matching)next.decks.push({...document,source:document.source||(exam.topic==='other'?'':title),id,createdAt:now,updatedAt:now,noteAt:now});}
   if(!persist(next))return;
+  if(missing.length){
+   importTarget=deck.id;draftDocuments=[];draftNote='';$('#rawNote').value='';
+   parsedSource=JSON.stringify({words:missing},null,2);$('#raw').value=parsedSource;
+   preview(missing);status(`已保存 ${words.length} 项，剩余 ${missing.length} 项可继续补释义。`,false);return;
+  }
   $('#importDialog').close();
   if(!notesOnly) $('#raw').value='';
   $('#rawNote').value=''; $('#noteInput').open=false;

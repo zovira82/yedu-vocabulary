@@ -65,12 +65,12 @@ kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达�
   return `${context}
 ${wordRules}
 ${exam.topic==='reading'?`阅读还须输出 analyses 数组和 notes 数组，与 words 并列，分别用于长难句入口和笔记入口。${knowledgePrompt('reading','analysis','derived').split('只输出合法 JSON')[0]}
-analyses 每条包含 title（句法考点）、topic（reading）、origin（derived）、source、tags、markdown。notes 同样结构，按一个知识点一条归纳，必须区分原笔记 provided 与你归纳的 derived；没有学生作答时不得编造错因。不要把这些内容混进单词字段。`:''}
+analyses 每条包含 title（句法考点）、topic（reading）、origin（derived）、source、tags、markdown。notes 同样结构，同题型同章节的相关考点合写一节，必须区分原笔记 provided 与你归纳的 derived；没有学生作答时不得编造错因。不要把这些内容混进单词字段。`:''}
 输出要求：只输出一个合法 JSON 对象，顶层包含 words 数组，不要 Markdown 代码围栏和额外说明。下面是字段格式示例，不要把示例自动混入我的资料：
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。原句不要改写或截断。无原句时可给一个简短例句及译文，exampleSource 填 generated，材料原句填 material。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
-forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。无可靠内容用空字符串，alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
+forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。只省略缺失的可选字段。每一项必须有非空 word 和中文 meaning；整句中文译文也写入 meaning。输出前逐项核对，完成所有数组和对象的闭合。alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 
 下面是我的材料（中文原文、已有译文或词句总结）：
 `;
@@ -94,11 +94,23 @@ export function noteSections(source) {
   return sections;
 }
 
+// Accept a single copied JSON block, including common formatting slips inside it.
+export function importJsonText(raw) {
+  const clean=raw.trim();
+  const fences=[...clean.matchAll(/^`{3}(?:json)?[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*$/gim)];
+  return fences.length===1?fences[0][1].trim():clean;
+}
+export function readImportJson(clean) {
+  try{return JSON.parse(clean);}catch{}
+  const repaired=clean.replace(/"(?:\\[\s\S]|[^"\\])*"|,\s*(?=[}\]])/g,token=>
+    token.startsWith(',')?'':token.replace(/\r\n?|\n/g,'\\n').replace(/\t/g,'\\t'));
+  return JSON.parse(repaired);
+}
 export function splitImport(raw) {
-  const clean = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const clean=importJsonText(raw);
   if (!clean.startsWith('{')) return {wordText: raw, noteText: ''};
   let parsed;
-  try { parsed = JSON.parse(clean); } catch { return {wordText: raw, noteText: ''}; }
+  try { parsed = readImportJson(clean); } catch { return {wordText: raw, noteText: ''}; }
   if (!Array.isArray(parsed?.words) && !Array.isArray(parsed?.notes) && !Array.isArray(parsed?.analyses)) return {wordText: raw, noteText: ''};
   const notes = Array.isArray(parsed.notes) ? parsed.notes : [];
   const noteText = notes.filter(note => note && typeof note === 'object').map(note => {

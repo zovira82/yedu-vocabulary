@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js?v=20261208-workspace';
+import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261208-import-fix';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);
@@ -45,7 +45,7 @@ export function normalizeWords(rows){
   const source=String(r.source??'').trim().slice(0,3000);
   const sourceIndex=Number.isInteger(r.sourceIndex)&&r.sourceIndex>0?r.sourceIndex:0;
   const key=[word.toLowerCase(),sourceIndex,source].join('|');
-  const supplied=r.meaning??r.释义??r.meanings??'';
+  const supplied=[r.meaning,r.释义,r.meanings,r.definition,r.中文释义,r.otherMeanings,kind==='sentence'?r.translation:null].find(value=>meaningLines(value).length)||'';
   const meaning=Array.isArray(supplied)?meaningLines(supplied)[0]||'':String(supplied).trim();
   const extra=additionalMeanings(meaning,r.otherMeanings,r.其他释义,r.meanings,Array.isArray(supplied)?supplied:[]);
   const prior=seen.get(key);
@@ -95,8 +95,14 @@ export function parseNumberedList(text,strict=false){
  return null;
 }
 export function parseText(text){
- const clean=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
- if(clean.startsWith('[')||clean.startsWith('{')){try{const data=JSON.parse(clean);return normalizeWords(Array.isArray(data)?data:data.words);}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+ const clean=importJsonText(text);
+ if(/^\{|^\[\s*(?:\{|\])/.test(clean)){
+  let data;
+  try{data=readImportJson(clean);}catch{throw Error('词表 JSON 不完整或标点有误。请复制到最后的闭合括号，或点 DeepSeek 解析现有内容。');}
+  const rows=Array.isArray(data)?data:data.words;
+  if(!Array.isArray(rows))throw Error('词表 JSON 需要包含 words 数组。');
+  return normalizeWords(rows);
+ }
  const printed=parseNumberedList(clean,true);
  if(printed)return printed;
  const rows=[];

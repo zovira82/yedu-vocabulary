@@ -510,3 +510,12 @@ const missingArticle=await gradeTranslation({...roleArgs,input:noArticle},async(
  errors:[{original:noArticle,correction:roleAnswer,reason:'缺少 a。',knowledge:''}]
 }));
 assert.equal(missingArticle.passed,false);
+const mixedResponse='豆包整理结果\n```json\n{"words":[{"word":"chronically","meaning":"长期地，持续地","example":"Values ,} stay unchanged."},{"word":"They learn every day.","kind":"sentence","translation":"他们每天学习。"},],"notes":[{"title":"用法","markdown":"第一行\n第二行"}],}\n```';
+const mixedBundle=splitImport(mixedResponse),mixedRows=parseText(mixedBundle.wordText);
+assert.equal(mixedRows.length,2);
+assert.equal(mixedRows[0].example,'Values ,} stay unchanged.');
+assert.equal(mixedRows[1].meaning,'他们每天学习。');
+assert.equal(mixedBundle.documents[0].markdown,'第一行\n第二行');
+assert.equal(normalizeWords([{word:'chronically',meaning:' ',meanings:['长期地','持续地']}])[0].meaning,'长期地');
+assert.equal(normalizeWords([{word:'chronically',translation:'她长期缺觉。'}])[0].meaning,'');
+assert.throws(()=>parseText('{"words":[{"word":"chronically"'),/JSON 不完整/);
