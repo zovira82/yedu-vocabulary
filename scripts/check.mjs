@@ -486,3 +486,27 @@ const restoredList=restorePractice(snapshotPractice(oldPractice),[occupy]);
 assert.equal(restoredList.queue.length,1);
 assert.deepEqual(restoredList.queue[0].result,listedResult);
 assert.equal(practiceSummary(restoredList).mastered,1);
+
+const roleWord={id:'role-test',kind:'phrase',word:'play a significant role in',meaning:'对……具有重要意义'};
+const roleAnswer='Have a significant role in';
+const roleArgs={...gradeArgs,word:roleWord,input:roleAnswer};
+for(const original of [roleAnswer,roleAnswer.toLowerCase(),'have significant role in']){
+ const mistaken={passed:false,ai:true,summary:'动词搭配有误。',corrected:roleAnswer,errors:[
+  {original,correction:roleAnswer.toLowerCase(),reason:'role 前需要冠词 a。',knowledge:''}
+ ]};
+ const fresh=await gradeTranslation(roleArgs,async()=>gradeResponse(mistaken));
+ assert.equal(fresh.passed,true);
+ assert.deepEqual(fresh.errors,[]);
+ const old=newPractice([roleWord]);
+ old.queue[0].input=roleAnswer;
+ recordPractice(old,old.queue[0],mistaken);
+ const restored=restorePractice(snapshotPractice(old),[roleWord]);
+ assert.equal(restored.queue.length,1);
+ assert.deepEqual(restored.queue[0].result,fresh);
+}
+const noArticle='Have significant role in';
+const missingArticle=await gradeTranslation({...roleArgs,input:noArticle},async()=>gradeResponse({
+ passed:false,summary:'单数 role 前缺冠词。',corrected:roleAnswer,
+ errors:[{original:noArticle,correction:roleAnswer,reason:'缺少 a。',knowledge:''}]
+}));
+assert.equal(missingArticle.passed,false);

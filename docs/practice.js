@@ -90,9 +90,12 @@ export function cleanPracticeGrade(word,input,result) {
  const feedback=text=>text.split(/(?<=[。！？；;!?])|(?<=\.)\s+|\n+/).filter(sentence=>!caseComment.test(sentence)).join(' ').trim();
  const normalize=text=>text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
  const parts=text=>normalize(text).split(/\s*[:;,、/]\s*/);
+ const answer=normalize(input);
+ const unchangedAnswer=answer===normalize(result.corrected);
  const errors=result.errors.filter(({original,correction})=>{
-  if(original===correction)return true;
   if(normalize(original)===normalize(correction))return false;
+  // A purportedly missing article may already be present in the submitted answer.
+  if(unchangedAnswer&&normalize(correction)===answer&&!answer.includes(normalize(original)))return false;
   if(word.kind==='sentence')return true;
   const before=parts(original),after=parts(correction);
   return before.length<2||before.length!==after.length||before.some((part,i)=>!part||part!==after[i]);

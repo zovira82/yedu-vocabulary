@@ -2,11 +2,11 @@ import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-workspace';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-input';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-review';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-input';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-grading';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-review';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
@@ -1481,7 +1481,7 @@ function renderDictation(celebrate=false){
   panel.innerHTML=`<div class="verdict"><span class="verdict-icon" aria-hidden="true">${result.passed?'✓':'↻'}</span><div><strong>${result.passed?(item.hints?'提示后答对':'答对了'):'再练一次'}</strong>${result.ai?'<small>DeepSeek 批改</small>':''}</div></div>
    ${item.input?`<p class="written-answer" lang="en">${lookupHtml(item.input)}</p>`:''}${reference}
    ${result.ai?`<p class="grade-summary">${esc(result.summary)}</p>`:''}
-   ${!result.passed&&result.ai?`${result.corrected!==word.word?`<div class="answer-reference"><small>建议改为</small><p>${lookupHtml(result.corrected)}</p></div>`:''}${result.errors.map(e=>`<div class="grade-error"><p><del>${esc(e.original)}</del> → <strong>${esc(e.correction)}</strong></p><p>${esc(e.reason)}</p>${e.knowledge?`<p class="grade-knowledge">${esc(e.knowledge)}</p>`:''}</div>`).join('')}`:''}
+   ${!result.passed&&result.ai?`${result.corrected!==word.word&&result.corrected.trim().toLowerCase()!==item.input.trim().toLowerCase()?`<div class="answer-reference"><small>建议改为</small><p>${lookupHtml(result.corrected)}</p></div>`:''}${result.errors.map(e=>`<div class="grade-error"><p><del>${esc(e.original)}</del> → <strong>${esc(e.correction)}</strong></p><p>${esc(e.reason)}</p>${e.knowledge?`<p class="grade-knowledge">${esc(e.knowledge)}</p>`:''}</div>`).join('')}`:''}
    ${!result.passed||item.hints?'<p class="retry-caption">本轮稍后再写一次</p>':''}${examples}
    <div class="related-expressions"></div>
    ${item.noteId?'<button class="text" id="openMistakeNote">查看错题笔记</button>':''}${!result.passed&&result.ai&&!item.noteId?'<button class="text" id="saveMistakeAgain">保存复盘笔记</button>':''}`;
