@@ -89,6 +89,7 @@ function encode(value) {
   return btoa(binary);
 }
 
+const remoteFiles=new WeakMap();
 export async function syncLearning(settings, getLocal, request = fetch) {
   const {repository, token} = settings;
   if (!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository) || !token) throw Error('请填写私人仓库和 GitHub 令牌。');
@@ -105,7 +106,10 @@ export async function syncLearning(settings, getLocal, request = fetch) {
     if (response.ok) {
       const file = await response.json();
       if (file.type !== 'file') throw Error('同步文件无法读取。');
-      if (file.encoding === 'base64') {
+      const cached=remoteFiles.get(settings);
+      if(file.sha&&cached?.sha===file.sha){
+        remote=cached.data;
+      }else if (file.encoding === 'base64') {
         remote = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,'')), c => c.charCodeAt(0))));
       } else {
         const raw = await call(path,{headers:{...headers,Accept:'application/vnd.github.raw+json'}});
@@ -117,6 +121,7 @@ export async function syncLearning(settings, getLocal, request = fetch) {
       throw Error('读取同步文件失败。');
     }
     const merged = mergeLearning(remote, getLocal());
+    if(sha)remoteFiles.set(settings,{sha,data:remote});
     const payload = JSON.stringify(merged);
     if ((sha && payload === JSON.stringify(remote)) || (!sha && !merged.decks.length)) return merged;
     const content = encode(payload);

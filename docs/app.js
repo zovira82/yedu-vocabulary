@@ -4,7 +4,7 @@ import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
 import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-notes-index';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-import-fix';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-workspace';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
 import {loadApiSettings,saveApiSettings} from './settings.js';
 import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notes-index';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
@@ -1677,20 +1677,47 @@ let syncConfig=null, syncTimer, syncing=false, syncAgain=false,syncNotice='',syn
 try{syncConfig=syncSettings(localStorage);}catch{}
 function scheduleSync() {
  if(!syncConfig)return;
- clearTimeout(syncTimer);
- syncTimer=setTimeout(()=>runSync(),2400);
+ if(syncing){syncAgain=true;return;}
+ if(syncTimer)return;
+ syncMessage('本机更改等待上传','pending');
+ syncTimer=setTimeout(()=>runSync(),800);
 }
+
+let syncViewPending=false;
+function refreshSyncedView(){
+ if(!syncViewPending||$('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return;
+ syncViewPending=false;
+ if(!renderedRoute||['review','dictation'].includes(renderedRoute.page))return;
+ const x=window.scrollX,y=window.scrollY;
+ const fields=['wordSearch','fullWordList','chapterSearch','bookYear','bookTag','bookQuery'];
+ const saved=fields.flatMap(id=>{const el=document.getElementById(id);return el?[{id,value:el.value,checked:el.checked}]:[];});
+ const paper=$('#bookPaper')?.scrollTop,side=$('#bookToc');
+ const sidebarHidden=side?.hidden;
+ restoringRoute=true;
+ try{restoreRoute(renderedRoute);}finally{restoringRoute=false;}
+ for(const field of saved){
+  const el=document.getElementById(field.id);if(!el)continue;
+  if(el.type==='checkbox'){el.checked=field.checked;el.dispatchEvent(new Event('change'));}
+  else if(field.value&&(!el.options||[...el.options].some(option=>option.value===field.value))){el.value=field.value;el.dispatchEvent(new Event(el.options?'change':'input'));}
+ }
+ if(sidebarHidden!==undefined&&$('#bookToc')&&$('#bookToc').hidden!==sidebarHidden)$('#bookTocToggle').click();
+ if(paper&&$('#bookPaper'))$('#bookPaper').scrollTop=paper;
+ window.scrollTo(x,y);
+}
+document.addEventListener('focusout',()=>{if(syncViewPending)setTimeout(refreshSyncedView,0);});
+document.addEventListener('close',()=>{if(syncViewPending)setTimeout(refreshSyncedView,0);},true);
 
 function syncMessage(message,phase=syncPhase) {
  syncNotice=message;syncPhase=phase;
  $('#syncStatus').textContent=message;
  const button=$('#syncShortcut');
- button.textContent=phase==='busy'?'同步中…':phase==='success'?'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):phase==='error'?'同步失败':syncConfig?'立即同步':'未开启同步';
+ button.textContent=phase==='pending'?'待同步':phase==='busy'?'同步中…':phase==='success'?'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):phase==='error'?'同步失败':syncConfig?'立即同步':'未开启同步';
  button.dataset.state=phase;button.title=message;button.setAttribute('aria-label',message+(phase==='error'||!syncConfig?' 打开同步设置':' 点击立即同步'));button.disabled=phase==='busy';
 }
 
 async function runSync(candidate=syncConfig, connecting=false) {
  if(!candidate)return;
+ clearTimeout(syncTimer);syncTimer=null;
  if(syncing){if(connecting)syncMessage('同步进行中，请稍后再试。');else syncAgain=true;return;}
  syncing=true;
  syncMessage('正在同步…','busy');
@@ -1700,10 +1727,10 @@ async function runSync(candidate=syncConfig, connecting=false) {
   const next=mergeLearning(merged,data);
   if(JSON.stringify(next)!==JSON.stringify(data)){
    if(!persist(next,false))throw Error('同步成功，但当前设备保存失败。');
-   if(view==='home'&&!$('dialog[open]'))home();
+   syncViewPending=true;refreshSyncedView();
   }
   if(connecting){storeSyncSettings(localStorage,candidate);syncConfig=candidate;syncFields();}
-  syncMessage('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'success');
+  if(!syncAgain)syncMessage('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'success');
   if(connecting)toast('手机与平板同步已开启');
  }catch(error){syncMessage(error.message==='Failed to fetch'?'无法连接 GitHub，稍后会重试。':error.message,'error');}
  finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync();}}
@@ -1726,17 +1753,18 @@ $('#connectSync').onclick=()=>{
 $('#runSync').onclick=()=>runSync();
 $('#disconnectSync').onclick=()=>{
  if(syncing){syncMessage('请等待当前同步结束。');return;}
- try{storeSyncSettings(localStorage,null);syncConfig=null;clearTimeout(syncTimer);syncFields();syncMessage('已断开，学习数据仍保存在当前设备。','off');}
+ try{storeSyncSettings(localStorage,null);syncConfig=null;clearTimeout(syncTimer);syncTimer=null;syncFields();syncMessage('已断开，学习数据仍保存在当前设备。','off');}
  catch{syncMessage('无法更新本地设置，请重试。');}
 };
 window.addEventListener('focus',()=>runSync());
 window.addEventListener('online',()=>runSync());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)runSync();});
-setInterval(()=>{if(!document.hidden)runSync();},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden||syncTimer)runSync();});
+setInterval(()=>{if(syncConfig&&!document.hidden&&!syncing&&navigator.onLine)runSync();},15000);
+window.addEventListener('pageshow',event=>{if(event.persisted)runSync();});
 
 
 
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{data=mergeLearning(JSON.parse(e.newValue),data);if(view==='home'&&!$('dialog[open]'))home();toast('已合并其他窗口的数据，当前练习继续保留。');}catch{toast('其他窗口的数据无法读取，当前数据已保留。');}}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{data=mergeLearning(JSON.parse(e.newValue),data);syncViewPending=true;refreshSyncedView();toast('已合并其他窗口的数据，当前练习继续保留。');}catch{toast('其他窗口的数据无法读取，当前数据已保留。');}}});
 if(location.hostname.endsWith('.github.io'))$('#keyUsage').textContent='Key 与模型设置保存在当前浏览器，刷新后自动恢复。Key 仅直接发送到 api.deepseek.com，不写入词本、备份或 GitHub。';
 history.replaceState({...history.state,overlay:undefined},'');
 restoringRoute=true;restoreRoute(initialRoute);restoringRoute=false;
