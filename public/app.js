@@ -1,12 +1,12 @@
 import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-notes-index';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-note-flow';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-import-fix';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-note-flow';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-notes-index';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-note-flow';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
@@ -206,7 +206,7 @@ function readNotebook(topic='all',focusId=''){
  if(topic==='all'){
   $('#main').innerHTML=head+'<div class="book-shelf">'+Object.keys(TOPICS).map(key=>{
    const items=byTopic(key),chapters=NOTE_CHAPTERS.filter(ch=>items.some(n=>noteChapter(n)===ch));
-   return `<button class="notebook-entry" data-book="${key}"><strong>${topicName(key)}笔记</strong><span>${chapters.join(' · ')||'还没有笔记'}</span><small>${items.length} 篇　›</small></button>`;
+   return `<button class="notebook-entry" data-book="${key}"><strong>${topicName(key)}笔记</strong><span>${chapters.join(' · ')||'还没有笔记'}</span><small aria-hidden="true">›</small></button>`;
   }).join('')+'</div>';
   document.querySelectorAll('[data-book]').forEach(button=>button.onclick=()=>readNotebook(button.dataset.book));
  }else{
@@ -221,10 +221,10 @@ function readNotebook(topic='all',focusId=''){
      if(!items.length)return '';
      const topics=new Map();
      for(const {n,meta} of items){const key=meta.tags[0]||'';if(!topics.has(key))topics.set(key,[]);topics.get(key).push(n);}
-     return `<details class="chapter-index" open><summary>${esc(ch)} <small>${items.length} 篇</small></summary>${[...topics].map(([tag,docs])=>`${tag?`<h3>${esc(tag)}</h3>`:''}${docs.map(n=>`<button data-index-note="${esc(n.id)}">${esc(n.title)}${n.source?`<small>${esc(n.source)}</small>`:''}</button>`).join('')}`).join('')}</details>`;
+     return `<details class="chapter-index" open><summary>${esc(ch)} <button class="chapter-read" data-index-note="${esc(items[0].n.id)}">连续阅读</button></summary>${[...topics].map(([tag,docs])=>`${tag?`<h3>${esc(tag)}</h3>`:''}${docs.map(n=>`<button data-index-note="${esc(n.id)}">${esc(n.title)}${n.source?`<small>${esc(n.source)}</small>`:''}</button>`).join('')}`).join('')}</details>`;
     }).join('')||'<p class="doc-empty">没有找到匹配的笔记。</p>';
    }
-   $('#chapterIndex').onclick=e=>{const button=e.target.closest('[data-index-note]');if(button)readNotebook(topic,button.dataset.indexNote);};
+   $('#chapterIndex').onclick=e=>{const button=e.target.closest('[data-index-note]');if(button){e.preventDefault();readNotebook(topic,button.dataset.indexNote);}};
    $('#chapterSearch').oninput=draw;draw();
    $('#organizeNotebook').onclick=()=>organizeNotebook(topic,entries);
   }
@@ -257,24 +257,37 @@ function readerSection(block,index,analysis){
  }).join('');
  return `<section id="doc-section-${index}" class="doc-block doc-${kind}" tabindex="-1">${translation?`<details><summary>查看译文</summary>${body}</details>`:heading+body}</section>`;
 }
+function originalNotes(note){
+ const sources=note.sourceNotes||[];
+ return sources.length?`<details class="doc-originals"><summary>整理前的原笔记 · ${sources.length}</summary>${sources.map(n=>`<details><summary>${esc(n.title)}</summary><small>${esc(n.source||'')}</small>${noteHtml(n.note)}${noteChecks(n)}</details>`).join('')}</details>`:'';
+}
 function openReader(topic='all',focusId='',analysis=false){
  const page=analysis?'analysis':'notebook',name=analysis?'长难句分析':(topic==='other'?'综合':TOPICS[topic])+'笔记';
  const entries=activeDecks().filter(n=>isNotebook(n)&&(n.noteKind==='analysis')===analysis&&(topic==='all'||topicOf(n)===topic));
+ if(!analysis)entries.sort((a,b)=>(b.noteAt||b.createdAt||0)-(a.noteAt||a.createdAt||0));
  rememberRoute({page,topic,...(focusId?{focusId}:{})});view=page;if(topic!=='all')activeTopic=topic;nav();
  const meta=new Map(entries.map(n=>[n.id,knowledgeMeta(n)]));
  const options=values=>[...new Set(values)].sort().map(x=>`<option>${esc(x)}</option>`).join('');
  const mobile=matchMedia('(max-width:720px)');
- $('#main').innerHTML=`<div class="doc-reader" data-subject="${esc(topic)}">
-  <div class="doc-bar"><button class="text" id="readerBack">‹ 返回</button><strong>${esc(name)}</strong><div class="doc-actions">${!analysis&&entries.length?'<button id="organizeNotebook">梳理本册</button>':''}<button id="importNotebook">导入${analysis?'长难句':'笔记'}</button></div></div>
-  <div class="doc-rail"><button class="doc-toggle" id="bookTocToggle" aria-controls="bookToc">☰　目录</button><span id="docLocation"></span></div>
+ const directoryButton='<button class="doc-toggle" id="bookTocToggle" aria-controls="bookToc">目录</button>';
+ const actions=`<div class="doc-actions">${!analysis&&entries.length?'<button id="organizeNotebook">梳理本册</button>':''}<button id="importNotebook">导入${analysis?'长难句':'笔记'}</button></div>`;
+ $('#main').innerHTML=`<div class="doc-reader ${analysis?'':'note-flow'}" data-subject="${esc(topic)}">
+  <div class="doc-bar"><button class="text" id="readerBack">‹ 返回</button><strong>${esc(name)}</strong>${analysis?actions:`<span id="docLocation"></span>${directoryButton}${document.fullscreenEnabled?'<button class="text" id="readerFull">全屏</button>':''}`}</div>
+  ${analysis?`<div class="doc-rail">${directoryButton}<span id="docLocation"></span></div>`:''}
   <div class="doc-frame"><button class="doc-scrim" hidden aria-label="收起目录"></button><div id="bookToc" class="doc-sidebar" aria-label="文档目录">
    <div class="doc-side-head"><strong>目录</strong><button class="text" id="closeToc" aria-label="收起目录">收起 ‹</button></div>
    <input type="search" id="bookQuery" placeholder="${analysis?'搜原句、题号或考点':'搜标题、正文或考点'}" aria-label="搜索本册">
    <div class="doc-filters"><select id="bookTag" aria-label="按考点筛选"><option value="">全部考点</option>${options(entries.flatMap(n=>meta.get(n.id).tags))}</select><select id="bookYear" aria-label="按年份筛选"><option value="">全部年份</option>${options(entries.flatMap(n=>meta.get(n.id).years))}</select></div>
-   <div id="docTree"></div></div><div id="bookPaper" class="doc-paper" tabindex="-1"></div></div></div>`;
+   <div id="docTree"></div>${analysis?'':actions}</div><div id="bookPaper" class="doc-paper" tabindex="-1"></div></div></div>`;
  const paper=$('#bookPaper'),side=$('#bookToc'),tree=$('#docTree'),scrim=$('.doc-scrim');let selected=focusId;
  function toggle(open){
   side.hidden=!open;scrim.hidden=!open||!mobile.matches;$('#bookTocToggle').setAttribute('aria-expanded',String(open));if(!open&&side.contains(document.activeElement))$('#bookTocToggle').focus();
+ }
+ const full=$('#readerFull');
+ if(full){
+  const reader=full.closest('.doc-reader');
+  reader.onfullscreenchange=()=>full.textContent=document.fullscreenElement===reader?'退出全屏':'全屏';
+  full.onclick=async()=>{try{if(document.fullscreenElement===reader)await document.exitFullscreen();else await reader.requestFullscreen();}catch{toast('浏览器未允许隐藏地址栏，已使用整个网页阅读。');}};
  }
  toggle(!mobile.matches);
  $('#bookTocToggle').onclick=()=>toggle(side.hidden);$('#closeToc').onclick=scrim.onclick=()=>toggle(false);
@@ -289,11 +302,38 @@ function openReader(topic='all',focusId='',analysis=false){
   const note=visible.find(n=>n.id===selected)||visible[0];selected=note?.id;
   const groups=new Map();for(const n of visible){const group=groupName(n);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(n);}
   const sections=note?readingSections(note.note,analysis):[];
-  const outline=sections.map((b,i)=>b.title&&b.title!==note.title?`<button class="doc-anchor depth-${Math.min(b.level,4)}" data-jump="${i}">${esc(b.title)}</button>`:'').join('');
-  tree.innerHTML=[...groups].map(([label,items])=>`<details open class="doc-group"><summary>${esc(label)} <small>${items.length}</small></summary>${items.map(n=>`<button class="doc-link" data-read="${esc(n.id)}" aria-current="${selected===n.id?'page':'false'}">${esc(n.title)}</button>${selected===n.id&&outline?`<div class="doc-outline">${outline}</div>`:''}`).join('')}</details>`).join('');
+  const outline=analysis&&sections.map((b,i)=>b.title&&b.title!==note.title?`<button class="doc-anchor depth-${Math.min(b.level,4)}" data-jump="${i}">${esc(b.title)}</button>`:'').join('');
+  tree.innerHTML=[...groups].map(([label,items])=>`<details open class="doc-group"><summary>${esc(label)}${analysis?` <small>${items.length}</small>`:''}</summary>${items.map(n=>`<button class="doc-link" data-read="${esc(n.id)}" aria-current="${selected===n.id?'page':'false'}">${esc(n.title)}</button>${selected===n.id&&outline?`<div class="doc-outline">${outline}</div>`:''}`).join('')}</details>`).join('');
   $('#docLocation').textContent=note?groupName(note):'';
-  if(!note){paper.innerHTML='<p class="doc-empty">没有符合条件的内容。</p>';return;}
-  const index=visible.indexOf(note),sources=note.sourceNotes||[];
+  if(!note){paper.onscroll=null;paper.innerHTML='<p class="doc-empty">没有符合条件的内容。</p>';return;}
+  if(!analysis){
+   const chapter=groups.get(groupName(note));
+   paper.innerHTML=chapter.map((n,position)=>{
+    const blocks=readingSections(n.note);
+    const content=blocks.map((b,i)=>{
+     const title=b.title.trim(),example=/^(?:材料)?(?:原例|例句|示例|原句)$/.test(title);
+     const redundant=title===n.title||/^(?:核心规则|核心要点|正文|核心内容|笔记内容)$/.test(title);
+     const section=readerSection(example||redundant?{...b,title:''}:b,'note-'+position+'-'+i,false);
+     return example?`<div class="flow-example">${section}</div>`:section;
+    }).join('');
+    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading"><h2>${esc(n.title)}</h2><button class="text" data-manage="${esc(n.id)}">管理</button></div>${content}${noteChecks(n)}
+     ${n.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(n.source)}</p></details>`:''}
+     ${originalNotes(n)}</article>`;
+   }).join('');
+   const articles=[...paper.querySelectorAll('[data-entry]')];
+   function mark(id){
+    selected=id;
+    tree.querySelectorAll('[data-read]').forEach(b=>b.setAttribute('aria-current',b.dataset.read===id?'page':'false'));
+    const route={page,topic,focusId:id};renderedRoute=route;history.replaceState({...history.state,route},'','#'+new URLSearchParams(route));
+   }
+   const target=articles.find(a=>a.dataset.entry===note.id);
+   paper.scrollTop+=target.getBoundingClientRect().top-paper.getBoundingClientRect().top;
+   paper.onscroll=()=>{const top=paper.getBoundingClientRect().top+36;const current=articles.filter(a=>a.getBoundingClientRect().top<=top).at(-1)||articles[0];if(current.dataset.entry!==selected)mark(current.dataset.entry);};
+   tree.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>{if(mobile.matches)toggle(false);mark(b.dataset.read);render();});
+   paper.querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>noteView(b.dataset.manage,true));
+   return;
+  }
+  const index=visible.indexOf(note);
   const tone=analysis?'syntax':({'词汇与表达':'language','解题技巧':'strategy','句法与原句':'syntax','错题复盘':'mistake'}[noteChapter(note)]||'strategy');
   paper.dataset.tone=tone;side.dataset.tone=tone;
   paper.innerHTML=`<article class="doc-article"><div class="doc-byline"><span>${esc(analysis&&note.source?note.source:noteChapter(note))}</span><button class="text" data-manage>管理</button></div><h2>${esc(note.title)}</h2>
@@ -301,7 +341,7 @@ function openReader(topic='all',focusId='',analysis=false){
    ${sections.map((b,i)=>readerSection(b.title===note.title?{...b,title:''}:b,i,analysis)).join('')}
    ${noteChecks(note)}
    ${note.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(note.source)}</p></details>`:''}
-   ${sources.length?`<details class="doc-originals"><summary>整理前的原笔记 · ${sources.length}</summary>${sources.map(n=>`<details><summary>${esc(n.title)}</summary><small>${esc(n.source||'')}</small>${noteHtml(n.note)}${noteChecks(n)}</details>`).join('')}</details>`:''}
+   ${originalNotes(note)}
    <div class="doc-paging"><button class="text" data-step="-1" ${index===0?'disabled':''}>‹ 上一${analysis?'句':'篇'}</button><span>${index+1} / ${visible.length}</span><button class="text" data-step="1" ${index===visible.length-1?'disabled':''}>下一${analysis?'句':'篇'} ›</button></div></article>`;
   paper.scrollTop=0;
   function select(id){selected=id;render();if(mobile.matches)toggle(false);const route={page,topic,focusId:id};renderedRoute=route;history.replaceState({...history.state,route},'','#'+new URLSearchParams(route));}
