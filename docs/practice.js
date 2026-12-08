@@ -31,6 +31,7 @@ export function snapshotPractice(state) {
 export function restorePractice(saved,words) {
  if(!saved||saved.version!==1||!Array.isArray(saved.queue)||!Number.isInteger(saved.index)||saved.index<0||saved.index>saved.queue.length)return newPractice(words);
  const available=new Map(words.map(word=>[word.id,word])),seen=new Set(),changedIds=new Set(),queue=[];
+ const correctedRetries=new Set();
  let index=0;
  for(const [position,item] of saved.queue.entries()){
   if(!item||typeof item.input!=='string'||item.input.length>2000)continue;
@@ -40,7 +41,13 @@ export function restorePractice(saved,words) {
   if(!unchanged&&seen.has(word.id))continue;
   const result=item.result;
   const validResult=result&&typeof result.passed==='boolean'&&typeof result.summary==='string'&&typeof result.corrected==='string'&&Array.isArray(result.errors)&&result.errors.every(error=>error&&['original','correction','reason'].every(key=>typeof error[key]==='string'));
-  queue.push({word,input:item.input,hints:unchanged&&Number.isInteger(item.hints)?Math.max(0,item.hints):0,result:unchanged&&validResult?result:null,retry:unchanged&&!!item.retry,noteId:unchanged&&typeof item.noteId==='string'?item.noteId:null});
+  const hints=unchanged&&Number.isInteger(item.hints)?Math.max(0,item.hints):0;
+  if(item.retry&&correctedRetries.delete(word.id)&&!result&&!hints&&!item.input.trim())continue;
+  let grade=unchanged&&validResult?result:null;
+  if(grade?.ai)grade=cleanPracticeGrade(word,item.input,grade);
+  const overturned=grade?.passed&&!result.passed;
+  if(overturned&&!hints)correctedRetries.add(word.id);
+  queue.push({word,input:item.input,hints,result:grade,retry:unchanged&&!!item.retry,noteId:unchanged&&!overturned&&typeof item.noteId==='string'?item.noteId:null});
   seen.add(word.id);
   if(position<saved.index)index++;
  }
@@ -76,4 +83,22 @@ export function localGrade(word,input) {
  const clean=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
  const passed=!!input.trim()&&clean(input)===clean(word.word);
  return {passed,summary:passed?'与参考表达一致。':'拼写或用词与参考表达不同。',corrected:word.word,errors:passed?[]:[{original:input,correction:word.word,reason:'对照参考表达检查拼写、词序和遗漏的词。',knowledge:''}],ai:false};
+}
+
+export function cleanPracticeGrade(word,input,result) {
+ const caseComment=/大小写|大写|小写|capitaliz|capitalis|capital letters?|lower[ -]?case|upper[ -]?case|letter case/i;
+ const feedback=text=>text.split(/(?<=[。！？；;!?])|(?<=\.)\s+|\n+/).filter(sentence=>!caseComment.test(sentence)).join(' ').trim();
+ const normalize=text=>text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+ const parts=text=>normalize(text).split(/\s*[:;,、/]\s*/);
+ const errors=result.errors.filter(({original,correction})=>{
+  if(original===correction)return true;
+  if(normalize(original)===normalize(correction))return false;
+  if(word.kind==='sentence')return true;
+  const before=parts(original),after=parts(correction);
+  return before.length<2||before.length!==after.length||before.some((part,i)=>!part||part!==after[i]);
+ }).map(error=>({...error,reason:feedback(error.reason),knowledge:feedback(error.knowledge||'')}));
+ const passed=result.passed||(result.errors.length>0&&!errors.length);
+ const summary=(passed===result.passed?feedback(result.summary):'')||(passed?'表达正确。':'请对照标出的修改。');
+ const expressions=(Array.isArray(result.expressions)?result.expressions:[]).filter(x=>typeof x?.usage==='string'&&typeof x.english==='string').map(x=>({...x,usage:feedback(x.usage)}));
+ return {...result,passed,summary,corrected:passed?input:result.corrected,errors,expressions};
 }

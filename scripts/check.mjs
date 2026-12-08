@@ -464,3 +464,25 @@ const mixedCase=await gradeTranslation(gradeArgs,async()=>gradeResponse({...reje
 assert.equal(mixedCase.passed,false);
 assert.equal(mixedCase.summary,'主谓不一致。');
 assert.deepEqual(mixedCase.errors,rejected.errors);
+
+const occupy={id:'occupy-test',word:'account for',kind:'phrase',meaning:'占据'};
+const listed='Occupy:account for';
+const oldFeedback={passed:false,ai:true,summary:'两个译法都正确，但格式有误。',corrected:'occupy; account for',errors:[
+ {original:listed,correction:'occupy; account for',reason:'分隔符与大小写不统一。',knowledge:'保持大小写一致。'}
+]};
+const listedArgs={...gradeArgs,word:occupy,input:listed};
+const listedResult=await gradeTranslation(listedArgs,async()=>gradeResponse(oldFeedback));
+assert.equal(listedResult.passed,true);
+assert.equal(listedResult.corrected,listed);
+assert.equal(listedResult.summary,'表达正确。');
+const substantive={original:'account of',correction:'account for',reason:'介词搭配有误。',knowledge:'account for 表示占比。'};
+const wrongList=await gradeTranslation({...listedArgs,input:'Occupy:account of'},async()=>gradeResponse({...oldFeedback,errors:[substantive]}));
+assert.equal(wrongList.passed,false);
+assert.deepEqual(wrongList.errors,[substantive]);
+const oldPractice=newPractice([occupy]);
+oldPractice.queue[0].input=listed;
+recordPractice(oldPractice,oldPractice.queue[0],oldFeedback);
+const restoredList=restorePractice(snapshotPractice(oldPractice),[occupy]);
+assert.equal(restoredList.queue.length,1);
+assert.deepEqual(restoredList.queue[0].result,listedResult);
+assert.equal(practiceSummary(restoredList).mastered,1);
