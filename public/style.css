@@ -350,36 +350,38 @@ button:where(:not(.recall-page *)):focus-visible,summary:where(:not(.recall-page
 body:has(.note-flow) {overflow:hidden}
 body:has(.note-flow)>header {display:none}
 .note-flow {--ink:#222638;--indigo:#36337b;--teal:#006458;--amber:#85420c;position:fixed;inset:0;z-index:8;height:100%;height:100dvh;background:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.note-flow .doc-bar {padding:2px clamp(10px,3vw,24px);gap:8px;background:#303169;border-color:#252653}
+.note-flow .doc-bar {padding:2px clamp(10px,3vw,24px);gap:8px;background:#243e49;border-color:#213844}
 .note-flow .doc-bar strong {border:0;padding:0;font-size:14px;color:white}
-.note-flow #docLocation {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e4dffd;font-size:12px}
-.note-flow .doc-paper {background:#fff;overscroll-behavior:contain}
-.flow-entry {margin:0 auto;max-width:68ch;padding:20px clamp(16px,3vw,32px);color:var(--ink);overflow-wrap:anywhere}
-.flow-entry+.flow-entry {border-top:1px solid #e2e7e8}
-.flow-heading {display:flex;align-items:baseline;gap:10px;justify-content:space-between;margin-bottom:10px}
-.flow-heading h2 {font-size:18px;line-height:1.4;font-weight:600;color:var(--indigo);margin:0}
+.note-flow #docLocation {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d4e2e5;font-size:12px}
+.note-flow .doc-paper {background:#fffefa;overscroll-behavior:contain}
+.flow-entry {margin:0 auto;max-width:66ch;padding:22px clamp(20px,4vw,36px) 20px;color:var(--ink);overflow-wrap:anywhere}
+.flow-entry+.flow-entry {border-top:1px solid #d4d9d6}
+.flow-heading {display:flex;align-items:baseline;gap:10px;justify-content:space-between;margin-bottom:8px}
+.flow-heading h2 {font-size:18px;line-height:1.4;font-weight:650;color:#2f365e;margin:0}
 .flow-heading .text {font-size:12px;color:#4c5275;flex:none}
-.flow-entry .doc-block {margin:0 0 9px;line-height:1.65}
-.flow-entry .doc-block p,.flow-entry .doc-block .lookup-word {font-size:14px;line-height:inherit;color:inherit}
-.flow-entry .doc-block :is(h3,h4,h5) {display:block;border:0;margin:12px 0 3px;padding:0;font-size:14px;line-height:1.5;color:#4e4196;font-weight:600}
+.flow-entry .doc-block {margin:0 0 11px;line-height:1.72}
+.flow-entry .doc-block p,.flow-entry .doc-block .lookup-word {font-size:14px;line-height:inherit;color:inherit;margin:0}
+.flow-entry .doc-block :is(h3,h4,h5) {display:block;border:0;margin:14px 0 3px;padding:0;font-size:14px;line-height:1.5;color:#454064;font-weight:600}
 .flow-entry .doc-block h3:before {display:none}
 .flow-entry .doc-block p+p {margin-top:4px}
-.flow-example {border-left:3px solid #008578;padding:5px 10px;margin:9px 0;background:#ddf2eb;color:#144d43}
+.flow-example,.flow-entry .doc-example {position:relative;border:0;padding:0;margin:12px 0;color:#18594d;background:transparent}
+.flow-example::before,.flow-entry .doc-example::before {content:"";position:absolute;top:3px;bottom:3px;left:-10px;width:2px;background:#448875}
 .flow-example .doc-block {margin:0}
 .flow-entry .note-selftest h2 {font-size:15px}
 .note-flow .doc-sidebar .doc-actions {margin:16px 0 0}
 .chapter-index summary .chapter-read {display:inline-block;float:right;width:auto;min-height:24px;padding:0 4px;border:0;color:#39645d;font-size:12px}
 
 .note-flow .doc-bar :is(.text,.doc-toggle) {color:white;background:transparent}
-.note-flow .doc-bar :is(.text,.doc-toggle):hover,.note-flow .doc-bar :is(.text,.doc-toggle):focus-visible {background:#474883;color:white}
-.note-flow .doc-bar .doc-toggle {background:#494a83}
+.note-flow .doc-bar :is(.text,.doc-toggle):hover,.note-flow .doc-bar :is(.text,.doc-toggle):focus-visible {background:#385765;color:white}
+.note-flow .doc-bar .doc-toggle {background:transparent}
 .note-flow .doc-sidebar {background:#f2f1f8}
 .note-flow .doc-group>summary {color:var(--indigo)}
 .note-flow .doc-link[aria-current=page] {background:#dedcf5;color:#322a72;box-shadow:inset 3px 0 #5944ac}
-.flow-entry .doc-example {background:#ddf2eb;border-color:#008578;color:#144d43}
+
 .flow-entry .doc-example small,.flow-entry .doc-term {color:var(--teal)}
-.flow-entry .doc-warning {background:#ffedd3;border-color:#bf691f;color:#70370f}
-.flow-entry .doc-warning :is(h3,h4,h5) {color:var(--amber)}
+.flow-entry .doc-warning {padding:0;border:0;background:transparent;color:#3b3330}
+.flow-entry .doc-warning :is(h3,h4,h5) {display:inline;color:#85420c;font-size:13px;margin:0 .55em 0 0}
+.flow-entry .doc-warning :is(h3,h4,h5)+p {display:inline}
 .flow-entry :is(.doc-example,.doc-warning) p {color:inherit}
 .flow-entry .note-selftest {border-color:#b8acdd;background:#efebf9}
 .flow-entry .note-selftest h2 {color:#513185}

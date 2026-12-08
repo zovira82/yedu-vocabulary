@@ -254,7 +254,7 @@ function readerSection(block,index,analysis){
   const expression=bullet&&text.match(/^([a-zA-Z][a-zA-Z\s’'/.…-]*?)\s*(?=[\u3400-\u9fff])/);
   const content=expression?`<b class="doc-term" lang="en">${lookupHtml(expression[1].trim())}</b> ${knowledgeInline(text.slice(expression[0].length))}`:knowledgeInline(text);
   return `<p class="${bullet?'doc-bullet':quote?'doc-quote':''}">${content}</p>`;
- }).join('');
+ }).join('').replace(/<\/button>(?=[.,;:!?])/g,'</button>&#8288;');
  return `<section id="doc-section-${index}" class="doc-block doc-${kind}" tabindex="-1">${translation?`<details><summary>查看译文</summary>${body}</details>`:heading+body}</section>`;
 }
 function originalNotes(note){
@@ -316,7 +316,7 @@ function openReader(topic='all',focusId='',analysis=false){
      const section=readerSection(example||redundant?{...b,title:''}:b,'note-'+position+'-'+i,false);
      return example?`<div class="flow-example">${section}</div>`:section;
     }).join('');
-    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading"><h2>${esc(n.title)}</h2><button class="text" data-manage="${esc(n.id)}">管理</button></div>${content}${noteChecks(n)}
+    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading"><h2>${esc(n.title)}</h2></div>${content}${noteChecks(n)}
      ${n.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(n.source)}</p></details>`:''}
      ${originalNotes(n)}</article>`;
    }).join('');
@@ -330,7 +330,7 @@ function openReader(topic='all',focusId='',analysis=false){
    paper.scrollTop+=target.getBoundingClientRect().top-paper.getBoundingClientRect().top;
    paper.onscroll=()=>{const top=paper.getBoundingClientRect().top+36;const current=articles.filter(a=>a.getBoundingClientRect().top<=top).at(-1)||articles[0];if(current.dataset.entry!==selected)mark(current.dataset.entry);};
    tree.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>{if(mobile.matches)toggle(false);mark(b.dataset.read);render();});
-   paper.querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>noteView(b.dataset.manage,true));
+   const manage=document.createElement('button');manage.type='button';manage.className='text';manage.textContent='管理当前笔记';manage.onclick=()=>noteView(selected,true);tree.append(manage);
    return;
   }
   const index=visible.indexOf(note);
