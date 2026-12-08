@@ -1,4 +1,4 @@
-import {WORD_DETAILS} from './study-data.js?v=20261206-senses';
+import {WORD_DETAILS} from './study-data.js?v=20261208-study';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);
@@ -6,13 +6,14 @@ export function meaningLines(value){
  return value.split(/(?:[；;]\s*|\n+|\s+(?=(?:n|v|vi|vt|adj|adv|prep|conj|pron)\.))/i).map(s=>s.trim()).filter(Boolean);
 }
 const chineseParts={名词:'n.',动词:'v.',及物动词:'vt.',不及物动词:'vi.',形容词:'adj.',副词:'adv.',介词:'prep.',连词:'conj.',代词:'pron.',数词:'num.',冠词:'art.',限定词:'det.',感叹词:'interj.'};
-const partPrefix=/^\s*[（(【\[]?\s*(?:(n|vt|vi|v|adj|adv|prep|conj|pron|det|num|art|aux|interj)(?:[.．:：]|(?=[\s）)】\]]))|(不及物动词|及物动词|形容词|限定词|感叹词|名词|动词|副词|介词|连词|代词|数词|冠词)(?=[\s:：）)】\]]))\s*[）)】\]]?\s*[:：]?\s*/i;
+const partPrefix=/^\s*[（(【\[]?\s*(?:(n|vt|vi|v|adj|adv|prep|conj|pron|det|num|art|aux|interj)(?:[.．:：、]|(?=[\s）)】\]]|$))|(不及物动词|及物动词|形容词|限定词|感叹词|名词|动词|副词|介词|连词|代词|数词|冠词)(?=[\s:：）)】\]]|$))\s*[）)】\]]?\s*[:：]?\s*/i;
 export function definitionGroups(word){
  if(word.kind==='sentence')return [{part:'',senses:[word.meaning]}];
  const groups=new Map();
+ let part='';
  for(const field of [word.meaning,word.otherMeanings]){
-  let part='';
-  for(const line of meaningLines(field)){
+  for(const raw of meaningLines(field)){
+   const line=raw.replace(/^a[.．](?=\s|[\u3400-\u9fff])/i,'adj.').replace(/\*\*|^\s*(?:[-•]|\d+[、.)]|[①②③④⑤⑥⑦⑧⑨])\s*/g,'').trim();
    const match=line.match(partPrefix);
    if(match)part=match[1]?match[1].toLowerCase()+'.':chineseParts[match[2]];
    const sense=line.slice(match?.[0].length||0).trim();
@@ -103,21 +104,28 @@ export function parseText(text){
  for(let line of clean.split('\n')){
   line=line.trim().replace(/^\s*(?:[-*•]|\d+[.)、])\s*/,'').replace(/\*\*/g,'');
   if(!line||/^\|?\s*[-:]+\s*\|/.test(line))continue;
-  let cells=line.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t+/);
-  const head=cells.findIndex(cell=>/^(单词|词条|英文|word)$/i.test(cell.trim()));
-  if(head>=0&&cells.some(cell=>/释义|词义|含义|meaning/i.test(cell))){
-   columns=cells.map((cell,index)=>index===head?'word':/例句翻译|译文/.test(cell)?'translation':/例句|原句|example/i.test(cell)?'example':/释义|词义|含义|meaning/i.test(cell)?'meaning':/音标|phonetic/i.test(cell)?'phonetic':/备注|笔记|notes/i.test(cell)?'notes':Object.keys(WORD_DETAILS).find(key=>WORD_DETAILS[key]===cell||key===cell));
+  let cells=(line.includes('|')?line.replace(/^\||\|$/g,'').split('|'):line.split('\t')).map(c=>c.trim());
+  const head=cells.findIndex(cell=>/^(单词|短语|表达|词条|英文|英文短语|英文表达|word|phrase)$/i.test(cell.trim()));
+  if(head>=0&&cells.some(cell=>/中文|释义|词义|含义|meaning/i.test(cell))){
+   columns=cells.map((cell,index)=>index===head?'word':/例句翻译|译文/.test(cell)?'translation':/例句|原句|example/i.test(cell)?'example':/中文|释义|词义|含义|meaning/i.test(cell)?'meaning':/音标|phonetic/i.test(cell)?'phonetic':/备注|笔记|notes/i.test(cell)?'notes':Object.keys(WORD_DETAILS).find(key=>WORD_DETAILS[key]===cell||key===cell));
    continue;
   }
-  if(columns&&columns.length===cells.length){
+  if(columns&&cells.length>1){
+   if(cells.length>columns.length)throw Error('表格列数与表头不同，请检查这一行或使用 DeepSeek 整理。');
    const row={};const meanings=[];
    columns.forEach((field,i)=>{if(field==='meaning')meanings.push(cells[i]);else if(field)row[field]=cells[i];});
    rows.push({...row,meaning:meanings.filter(Boolean)});continue;
   }
   if(cells.length<2){
    const match=line.match(/^([a-zA-Z][a-zA-Z '\-]*?)\s*(?:[:：]|\s[-—–]\s|\s{2,})\s*(.+)$/);
-   if(match)cells=match.slice(1);else continue;
+   if(match)cells=match.slice(1);
+   else{
+    const pair=line.match(/^([\u3400-\u9fff].*?)\s*[:：]\s*([A-Za-z].+)$/);
+    if(!pair)continue;
+    cells=[pair[2],pair[1]];
+   }
   }
+  if(/[\u3400-\u9fff]/.test(cells[0])&&/^[A-Za-z]/.test(cells[1]||''))[cells[0],cells[1]]=[cells[1],cells[0]];
   rows.push({word:cells[0],meaning:cells[1],example:cells[2]??'',translation:cells[3]??'',notes:cells[4]??''});
  }
  return normalizeWords(rows);

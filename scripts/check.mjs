@@ -417,3 +417,20 @@ const {definitionGroups}=await import('../public/core.js');
 assert.deepEqual(definitionGroups({meaning:'n. 特许',otherMeanings:'n. 特许经销权；选举权；v. 授予特许经营权；名词：特许'}),[{part:'n.',senses:['特许','特许经销权','选举权']},{part:'v.',senses:['授予特许经营权']}]);
 assert.deepEqual(definitionGroups({meaning:'adj. 压迫的；令人窒息的'}),[{part:'adj.',senses:['压迫的','令人窒息的']}]);
 assert.deepEqual(definitionGroups({meaning:'短暂的',otherMeanings:'转瞬即逝的'}),[{part:'',senses:['短暂的','转瞬即逝的']}]);
+
+assert.equal(parseText('中文\t音标\t英文短语\n考虑到\t\ttake into account')[0].word,'take into account');
+assert.equal(parseText('考虑到：take into account')[0].meaning,'考虑到');
+assert.deepEqual(definitionGroups({meaning:'adj.\n压迫的',otherMeanings:'；令人窒息的；**形容词：**沉闷的'}),[{part:'adj.',senses:['压迫的','令人窒息的','沉闷的']}]);
+assert.match(doubaoPrompt({topic:'other',practiceList:true}),/一个短语就是一张卡/);
+assert.equal(studyWords([{id:'1',word:'test',reviews:5},{id:'2',suspended:true}],'quick').length,1);
+
+{
+ const {summarizeNotebook}=await import('../public/ai.js');
+ const notes=['甲','乙'].map((title,index)=>({id:'note-'+index,title,note:'## 判断规则\n对照原句'}));
+ const request=members=>async()=>new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify({notes:[{members,title:'核对范围',chapter:'解题技巧',tags:['范围'],markdown:'## 判断规则\n核对原句的范围。'}]})}}]}));
+ const opts={notes,topic:'reading',key:'example-key',model:'test'};
+ const [group]=await summarizeNotebook(opts,request([0,1]));
+ assert.deepEqual(group.members,['note-0','note-1']);
+ await assert.rejects(summarizeNotebook(opts,request([0,0])),/未归类/);
+ await assert.rejects(summarizeNotebook(opts,request([0])),/未归类/);
+}

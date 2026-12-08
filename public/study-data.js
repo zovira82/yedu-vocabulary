@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261203-fast';
+import {knowledgePrompt} from './knowledge.js?v=20261208-study';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -40,13 +40,14 @@ export function topicOf(deck) {
 
 export function doubaoPrompt(exam, mode = 'words') {
   if(mode==='notes'||mode==='analysis')return knowledgePrompt(exam.topic,mode==='analysis'?'analysis':'note',exam.origin||'provided');
+  if(exam.practiceList)return '整理我提供的中英对照翻译词汇与短语，用于看中文默写英文。不关联或编造考试年份，按原清单逐项保留英文表达的完整边界和顺序。一个短语就是一张卡，不拆成单词，不缩短、不拼接，不另加近义词条。相邻中文与英文准确配对。只有明确给出的整句才单列为 sentence。单词或短语的 meaning 写对应中文，其他词性义项放 otherMeanings，原例放 example。直接返回 JSON {"words":[{"word":"take into account","meaning":"把……考虑在内","kind":"phrase"}]}，示例不属于材料。';
   const translation = exam.topic === 'translation';
   const context = exam.topic==='other'
-    ? '请整理我从文章、课程或其他地方收集的词汇，供我导入自己的词本。严格依据我给的材料，不关联或编造考试年份和真题来源。保留我标注的所有词和短语，不只挑少量重点。'
+    ? '请整理我从文章、课程或其他地方收集的词汇，供我导入自己的词本。严格依据我给的材料，不关联或编造考试年份和真题来源。保留我标注的所有词和短语及完整边界，一条自选表达对应一张可默写的卡，不拆词或缩短。'
     : `请整理我提供的六级${TOPICS[exam.topic]}材料，归档到「${examTitle(exam)}」。以我提供的题目、译文和课堂内容为依据，不根据年份编造真题。`;
   const wordRules = translation
     ? `用途是看中文默写，最终能写出整篇翻译的每个部分，不是只挑十个左右的重点词。逐句覆盖全部原文，不限制总条数，不按“重要程度”删掉需要写出的表达。
-按原文顺序逐句编号，每句生成最少的一组互不重叠的完整表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。单词已包含在表达块里就不单独出题；短语已包含在更完整的表达里就不再重复拆分。只有不属于任何表达块、确实值得单独记忆的词才用 kind="word"。所有条目放进同一个 words 数组。
+若输入已是词汇或短语清单，每条保留原边界，直接做成一道默写题，不拆分、不缩写、不另造整句。以下逐句要求仅适用于连续段落。按原文顺序逐句编号，每句生成最少的一组互不重叠的完整表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。单词已包含在表达块里就不单独出题；短语已包含在更完整的表达里就不再重复拆分。只有不属于任何表达块、确实值得单独记忆的词才用 kind="word"。所有条目放进同一个 words 数组。
 每条填 source 为所属句的完整中文原文，sourceIndex 为从 1 开始的原句编号。相同表达跨句出现时只出一道题，在 notes 记录其他原句来源。
 表达块合起来须覆盖主干动作、对象、修饰、时间地点、数量、因果转折等每个实义片段，不遗漏分句；不要同时给 care、elderly care、elderly care model 三层重叠答案。优先完整、常用、可复用的搭配。仅 a、the、is、of 等基础功能词无需单独出题，完整短语和句子必须保留它们。
 word 放一个英文答案。单词或短语通常 1–8 个词；kind="sentence" 允许完整句子及标点，最长 600 字符。不用省略号代替原文，不用 sb./sth. 占位符，不把多个答案用斜杠连接。
@@ -143,6 +144,7 @@ export function lookupForms(value) {
 
 export function studyWords(words, mode = 'new', deckId, startId, now = Date.now()) {
   let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&!word.deleted&&(!deckId||word.deckId===deckId));
+  if(mode==='quick')return pool;
   if(mode==='from'){
     const index=pool.findIndex(word=>word.id===startId);
     return index<0?[]:pool.slice(index);

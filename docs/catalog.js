@@ -1,5 +1,5 @@
-import {topicOf} from './study-data.js?v=20261206-senses';
-import {mergeWord} from './sync.js?v=20261206-senses';
+import {topicOf} from './study-data.js?v=20261208-study';
+import {mergeWord} from './sync.js?v=20261208-study';
 export function materialKey(deck){
  if(deck.notebook||!deck.words?.length)return '';
  const e=deck.exam||{};
