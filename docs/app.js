@@ -9,6 +9,26 @@ import {loadApiSettings,saveApiSettings} from './settings.js';
 import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-workspace';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-workspace';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
+let touchPress=null;
+function clearTouchPress(event){
+ if(!touchPress||(event?.pointerId!=null&&event.pointerId!==touchPress.id))return;
+ touchPress.control.removeAttribute('data-touch-pressed');
+ touchPress=null;
+}
+document.addEventListener('pointerdown',event=>{
+ if(event.pointerType==='mouse'||!event.isPrimary||event.button!==0)return;
+ clearTouchPress();
+ const control=event.target.closest?.('button:enabled:not(.speak,#speakExample,.lookup-word,.doc-scrim),summary');
+ if(!control)return;
+ touchPress={control,id:event.pointerId,x:event.clientX,y:event.clientY};
+ control.setAttribute('data-touch-pressed','');
+},{passive:true});
+document.addEventListener('pointermove',event=>{
+ if(touchPress?.id===event.pointerId&&Math.hypot(event.clientX-touchPress.x,event.clientY-touchPress.y)>10)clearTouchPress(event);
+},{passive:true});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,clearTouchPress,true);
+window.addEventListener('blur',clearTouchPress);
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 const autoVoiceKey='yedu-auto-pronunciation';
 let autoVoice=true;
@@ -1182,7 +1202,7 @@ function renderReview(newCard=false) {
  :'<button class="recallprompt" id="hint">回想释义<span>查看例句提示</span></button>'}</div>
  <div class="studycontrols">${shown?`<div class="feedback study-feedback"><button class="text" id="easy">标记为太简单</button>
  <button class="text" id="correct">${current.grade==='good'?'改为不认识':'改为认识'}</button></div><button class="nextword" id="nextWord">下一个</button>`
- :`<div class="recognition"><button class="unknown" id="unknown">${current.hint?'没想起来':'不认识'}</button><button class="known" id="known">${current.hint?'想起来了':'我认识'}</button></div>`}</div>
+ :`<div class="recognition"><button class="unknown" id="unknown"><svg class="choice-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 8a6 6 0 1 1 1 6 M3 3v5h5"/></svg>${current.hint?'没想起来':'不认识'}</button><button class="known" id="known"><svg class="choice-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="m3 9 4 4 8-9"/></svg>${current.hint?'想起来了':'我认识'}</button></div>`}</div>
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
  $('#speakWord').onclick=()=>speak(word.word,true);
