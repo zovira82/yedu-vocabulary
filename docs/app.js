@@ -20,7 +20,7 @@ document.addEventListener('pointerdown',event=>{
  if(event.pointerType==='mouse'||!event.isPrimary||event.button!==0)return;
  clearTouchPress();
  const control=event.target.closest?.('button:enabled:not(.speak,#speakExample,.lookup-word,.doc-scrim),summary');
- if(!control)return;
+ if(!control||control.closest('.recall-page'))return;
  touchPress={control,id:event.pointerId,x:event.clientX,y:event.clientY};
  control.setAttribute('data-touch-pressed','');
 },{passive:true});
@@ -1179,7 +1179,7 @@ function renderReview(newCard=false) {
  const saved=activeDecks().find(deck=>deck.id===queued.deckId)?.words.find(word=>word.id===queued.id&&!word.deleted);
  const word={...queued,...saved};
  const shown=current.revealed;
- $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review ${shown?'is-revealed':''}">
+ $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review recall-page ${shown?'is-revealed':''}">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button>
  <span class="reviewtitle">${esc(word.deckTitle)} · ${current.done}/${current.initial}</span>
  <div class="reviewtools"><button class="tool" id="favorite" aria-label="${word.starred?'取消收藏':'收藏单词'}" aria-pressed="${!!word.starred}">${word.starred?'★':'☆'}</button>
@@ -1202,7 +1202,7 @@ function renderReview(newCard=false) {
  :'<button class="recallprompt" id="hint">回想释义<span>查看例句提示</span></button>'}</div>
  <div class="studycontrols">${shown?`<div class="feedback study-feedback"><button class="text" id="easy">标记为太简单</button>
  <button class="text" id="correct">${current.grade==='good'?'改为不认识':'改为认识'}</button></div><button class="nextword" id="nextWord">下一个</button>`
- :`<div class="recognition"><button class="unknown" id="unknown"><svg class="choice-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 8a6 6 0 1 1 1 6 M3 3v5h5"/></svg>${current.hint?'没想起来':'不认识'}</button><button class="known" id="known"><svg class="choice-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="m3 9 4 4 8-9"/></svg>${current.hint?'想起来了':'我认识'}</button></div>`}</div>
+ :`<div class="recognition"><button class="unknown" id="unknown">${current.hint?'没想起来':'不认识'}</button><button class="known" id="known">${current.hint?'想起来了':'我认识'}</button></div>`}</div>
  <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
  $('#speakWord').onclick=()=>speak(word.word,true);
@@ -1279,7 +1279,7 @@ async function nextWord() {
 function complete() {
  const current=session,more=current.queue.length>0;
  const checkpoint=current.checkpoint;
- $('#main').innerHTML=`<section class="review review-summary">
+ $('#main').innerHTML=`<section class="review recall-page review-summary">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${current.done} / ${current.initial}</span></div>
  <h1>${checkpoint.length?'词汇回顾':'本轮学习完成'}</h1>
  ${checkpoint.length?`<p class="muted">点击灰色区域查看释义</p><div class="checkpoint-list">${checkpoint.map((word,index)=>`<div class="recall-row"><strong>${esc(word.word)}</strong><button class="meaning-mask" data-recall="${index}" aria-label="显示 ${esc(word.word)} 的释义" aria-expanded="false"><span aria-hidden="true">${esc([word.meaning,word.otherMeanings].filter(Boolean).join('；'))}</span><small>点击显示释义</small></button></div>`).join('')}</div>`:'<p class="muted">本轮没有需要回顾的词。</p>'}
