@@ -434,3 +434,11 @@ body:has(.note-flow)>header {display:none}
 .note-ink {color:#29382f;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px;padding:0 .04em}
 .ink-gold {background:#ffe48c}.ink-mint {background:#b8efd0}.ink-sky {background:#b9e8f8}.ink-rose {background:#ffd4d5}
 .note-ink .lookup-word {color:inherit}
+
+.chapter-hit.exam-pin,.note-flow .doc-anchor.exam-pin,.flow-heading.exam-pin {background:#fff1bf;color:#564019;box-shadow:inset 3px 0 #d59422}
+.flow-heading.exam-pin {padding:6px 10px}
+.flow-heading.exam-pin h2 {color:inherit}
+.flow-entry .doc-block p.exam-original {color:#61726c}
+.flow-entry .exam-original .note-ink {color:#42564d}
+.flow-entry .doc-block p.exam-reordered {margin-top:7px}
+.exam-reordered>span {font-weight:600;color:#21563e}

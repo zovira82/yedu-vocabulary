@@ -1,7 +1,7 @@
 import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-notebook-table';
+import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-exam-notes';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
 import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-notebook-table';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
@@ -195,10 +195,12 @@ function organizeNotebook(topic,entries){
  };
 }
 function readingGroup(n){
+ if(n.chapter==='真题')return '真题';
  if(topicOf(n)==='translation'&&n.noteCategory!=='mistake'&&noteChapter(n)!=='错题复盘'&&(/从句翻译|翻译从句/.test(n.source||'')||/从句/.test(n.title||'')))return '从句翻译';
  return noteChapter(n);
 }
-const readerGroups=['从句翻译',...NOTE_CHAPTERS];
+const readerGroups=['真题','从句翻译',...NOTE_CHAPTERS.filter(ch=>ch!=='真题')];
+const notebookOrder=(a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.noteAt||b.createdAt||0)-(a.noteAt||a.createdAt||0);
 function readNotebook(topic='all',focusId=''){
  if(topic!=='all'&&focusId)return openReader(topic,focusId,false);
  const notes=activeDecks().filter(deck=>isNotebook(deck)&&deck.noteKind!=='analysis');
@@ -218,13 +220,13 @@ function readNotebook(topic='all',focusId=''){
   $('#main').innerHTML='<button class="text back" id="shelfBack">‹ 笔记本</button>'+head+(entries.length?'<input type="search" class="search" id="chapterSearch" aria-label="搜索本册" placeholder="搜索考点、原文或年份"><div id="chapterIndex"></div>':'<p class="doc-empty">本册暂无笔记。导入课堂笔记或题目解析后，可按章节查看。</p>');
   $('#shelfBack').onclick=()=>readNotebook('all');
   if(entries.length){
-   const catalog=entries.map(n=>({n,chapter:readingGroup(n),meta:knowledgeMeta(n)})).sort((a,b)=>(b.n.noteAt||b.n.createdAt||0)-(a.n.noteAt||a.n.createdAt||0));
+   const catalog=entries.map(n=>({n,chapter:readingGroup(n),meta:knowledgeMeta(n)})).sort((a,b)=>notebookOrder(a.n,b.n));
    function draw(){
     const query=$('#chapterSearch').value.trim().toLowerCase();
     $('#chapterIndex').innerHTML=readerGroups.map(ch=>{
      const items=catalog.filter(({n,chapter,meta})=>chapter===ch&&[ch,n.title,n.note,n.source,...meta.tags,...meta.years].join(' ').toLowerCase().includes(query));
      if(!items.length)return '';
-     const results=query?items.map(({n})=>`<button class="chapter-hit" data-index-note="${esc(n.id)}">${esc(n.title)}</button>`).join(''):'';
+     const results=(query||ch==='真题')?items.map(({n})=>`<button class="chapter-hit ${n.pinned?'exam-pin':''}" data-index-note="${esc(n.id)}">${esc(n.title)}</button>`).join(''):'';
      return `<div class="chapter-item"><button class="chapter-open" data-index-note="${esc(items[0].n.id)}"><span>${esc(ch)}</span><span aria-hidden="true">›</span></button>${results}</div>`;
     }).join('')||'<p class="doc-empty">没有找到匹配的笔记。</p>';
    }
@@ -267,6 +269,11 @@ function readerSection(block,index,analysis){
     return `<div class="clause-row role-${role}"><span>${esc(clause[1])}</span><div><b lang="en">${lookupHtml(clause[2])}</b>${clause[3]?`<p>${knowledgeInline(clause[3].replace(/^【|】$/g,''))}</p>`:''}</div></div>`;
    }
   }
+  const promptLine=!analysis&&text.match(/^(题目原句|按英文语序)[：:　]\s*(.+)$/);
+  if(promptLine){
+   const [,label,value]=promptLine;
+   return '<p class="'+(label==='题目原句'?'exam-original':'exam-reordered')+'"><span>'+esc(label)+'：</span>'+knowledgeInline(value)+'</p>';
+  }
   const example=text.match(/^(材料原例|材料片段|原例|例句)[：:]\s*(.+)$/);
   if(example)return `<div class="doc-example"><small>${esc(example[1])}</small><p>${knowledgeInline(example[2])}</p></div>`;
   const expression=bullet&&text.match(/^([a-zA-Z][a-zA-Z\s’'/.…-]*?)\s*(?=[\u3400-\u9fff])/);
@@ -288,7 +295,7 @@ function originalNotes(note){
 function openReader(topic='all',focusId='',analysis=false){
  const page=analysis?'analysis':'notebook',name=analysis?'长难句分析':(topic==='other'?'综合':TOPICS[topic])+'笔记';
  const entries=activeDecks().filter(n=>isNotebook(n)&&(n.noteKind==='analysis')===analysis&&(topic==='all'||topicOf(n)===topic));
- if(!analysis)entries.sort((a,b)=>(b.noteAt||b.createdAt||0)-(a.noteAt||a.createdAt||0));
+ if(!analysis)entries.sort(notebookOrder);
  rememberRoute({page,topic,...(focusId?{focusId}:{})});view=page;if(topic!=='all')activeTopic=topic;nav();
  const meta=new Map(entries.map(n=>[n.id,knowledgeMeta(n)]));
  const options=values=>[...new Set(values)].sort().map(x=>`<option>${esc(x)}</option>`).join('');
@@ -333,7 +340,7 @@ function openReader(topic='all',focusId='',analysis=false){
    const filtered=!!(query||tag||year);
    tree.innerHTML=readerGroups.filter(label=>groups.has(label)).map(label=>{
     const items=groups.get(label);
-    const links=filtered?items.map(n=>`<button class="doc-anchor" data-read="${esc(n.id)}" aria-current="${n.id===selected?'page':'false'}">${esc(n.title)}</button>`).join(''):'';
+    const links=(filtered||label==='真题')?items.map(n=>`<button class="doc-anchor ${n.pinned?'exam-pin':''}" data-read="${esc(n.id)}" aria-current="${n.id===selected?'page':'false'}">${esc(n.title)}</button>`).join(''):'';
     return `<button class="doc-link" data-chapter="${esc(label)}" data-read="${esc(items[0].id)}" aria-current="${groupName(note)===label?'page':'false'}">${esc(label)}</button>${links}`;
    }).join('');
   }
@@ -352,7 +359,7 @@ function openReader(topic='all',focusId='',analysis=false){
      const section=readerSection({...b,title:example||redundant?'':title,lines},'note-'+position+'-'+i,false);
      return section;
     }).join('');
-    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading"><h2>${esc(unified?compactTitle||n.title:n.title)}</h2></div>${content}${noteChecks(n)}
+    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading ${n.pinned?'exam-pin':''}"><h2>${esc(unified?compactTitle||n.title:n.title)}</h2></div>${content}${noteChecks(n)}
      ${n.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(n.source)}</p></details>`:''}
      ${originalNotes(n)}</article>`;
    }).join('');
@@ -674,7 +681,9 @@ function deckView(id, tab = 'words') {
  rememberRoute({page:'deck',id,tab});
  activeTopic=topicOf(deck);view='library';nav();
  const newCount=studyWords(deck.words.map(word=>({...word,topic:topicOf(deck)}))).length,learnedCount=studyWords(deck.words.map(word=>({...word,topic:topicOf(deck)})),'manual').length,sentences=deck.words.filter(word=>!word.deleted&&word.kind==='sentence');
+ const examNote=activeDecks().find(n=>n.id===deck.linkedNoteId&&n.chapter==='真题');
  $('#main').innerHTML=`<button class="text back" id="backLibrary">‹ 返回</button><h1>${esc(deck.title)}</h1>
+ ${examNote?`<button class="chapter-hit exam-pin" id="linkedNote">${esc(examNote.title)} ›</button>`:''}
  <div class="deck-actions deck-workflows" data-subject="${activeTopic}"><div class="deck-action-set"><span>记忆</span><div>${newCount?`<button class="primary" id="deckStudy">${activeTopic==='translation'?'词块记忆':'背新词'} · ${newCount}</button>`:''}
  ${learnedCount?'<button class="secondary" id="deckReview">复习已学词</button>':''}
  ${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="deckQuick">单词速刷</button>':''}</div></div>
@@ -686,7 +695,7 @@ function deckView(id, tab = 'words') {
  <div class="vocab-columns" aria-hidden="true"><span>英文</span><span>释义</span><span>背词</span></div>
  <ul id="wordRows" class="vocab-rows" role="list"></ul></section>
  ${sentences.length?`<details class="sentence-list" open><summary>整句练习 · ${sentences.length}</summary>${sentences.map(word=>`<article><p>${esc(word.meaning)}</p><div>${lookupHtml(word.word)}</div><button class="text" data-edit-sentence="${esc(word.id)}">编辑 / 删除</button></article>`).join('')}</details>`:''}
- <details class="supplement-note" open><summary>本题补充笔记</summary>${deck.linkedNoteId&&activeDecks().some(n=>n.id===deck.linkedNoteId)?'<button class="secondary" id="linkedNote">查看统一笔记</button>':''}<button class="text" id="editNote">${deck.note?'编辑补充笔记':'添加补充笔记'}</button>${deck.note?`<div class="note-document">${noteHtml(deck.note,true)}</div>`:'<p class="muted">这里只记录与本题有关的说明。课程知识点可放在学习笔记中。</p>'}</details>`;
+ <details class="supplement-note" open><summary>本题补充笔记</summary>${!examNote&&deck.linkedNoteId&&activeDecks().some(n=>n.id===deck.linkedNoteId)?'<button class="secondary" id="linkedNote">查看统一笔记</button>':''}<button class="text" id="editNote">${deck.note?'编辑补充笔记':'添加补充笔记'}</button>${deck.note?`<div class="note-document">${noteHtml(deck.note,true)}</div>`:'<p class="muted">这里只记录与本题有关的说明。课程知识点可放在学习笔记中。</p>'}</details>`;
  $('#backLibrary').onclick=()=>goBack(()=>library(activeTopic));
  $('#extendDeck').onclick=()=>openImport(deck.exam||{topic:activeTopic},deck.id);
  $('#renameDeck').onclick=()=>editMaterial(id);$('#deleteDeck').onclick=()=>deleteItem(id);

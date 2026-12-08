@@ -41,7 +41,7 @@ export function knowledgeMeta(note) {
  return {years,tags:[...new Set(tags)].slice(0,12),origin:note.noteOrigin||(note.noteCategory==='mistake'?'derived':'provided')};
 }
 
-export const NOTE_CHAPTERS=['词汇与表达','解题技巧','句法与原句','错题复盘'];
+export const NOTE_CHAPTERS=['词汇与表达','解题技巧','句法与原句','错题复盘','真题'];
 export function noteChapter(note){
  if(NOTE_CHAPTERS.includes(note.chapter))return note.chapter;
  const title=note.title||'', tags=(note.tags||[]).join(' ');
