@@ -204,3 +204,17 @@ body.dictating{background:#f4f7f9}.practice-sheet{background:linear-gradient(180
 @media(max-height:550px){.practice-sheet{padding-block:3px}.practice-sheet .practice-question{padding-block:2px}}
 
 .doc-citation{font-size:12px;color:#556982;margin:14px 0}.doc-citation summary{cursor:pointer}.doc-citation p{margin-top:6px;overflow-wrap:anywhere}
+
+/* Subject colors carry through the home index, bookshelf, and reading toolbar. */
+:is([data-topic="reading"],[data-book="reading"],[data-subject="reading"]){--subject-ink:#305e97;--subject-edge:#6e98c7;--subject-wash:#eef4fc}
+:is([data-topic="listening"],[data-book="listening"],[data-subject="listening"]){--subject-ink:#924f61;--subject-edge:#c98a9c;--subject-wash:#fcf0f3}
+:is([data-topic="translation"],[data-book="translation"],[data-subject="translation"]){--subject-ink:#65458b;--subject-edge:#a78ac7;--subject-wash:#f6f0fb}
+:is([data-topic="writing"],[data-book="writing"],[data-subject="writing"]){--subject-ink:#80551d;--subject-edge:#c79b56;--subject-wash:#fcf6e8}
+:is([data-topic="other"],[data-book="other"],[data-subject="other"]){--subject-ink:#3e6672;--subject-edge:#80a4ad;--subject-wash:#edf5f6}
+.topic-grid{background:transparent;gap:6px;padding:0}.topic-card,.book-shelf [data-book]{background:var(--subject-wash);border:0;border-top:3px solid var(--subject-edge);border-radius:6px;text-align:left}
+.topic-card strong,.book-shelf [data-book] strong{color:var(--subject-ink)}.topic-card span,.book-shelf [data-book] span{color:#515d6e}
+.doc-bar strong{border-left:3px solid var(--subject-edge,#789abb);padding-left:10px;color:var(--subject-ink,#305477)}
+.doc-bar .doc-actions button:hover{background:var(--subject-wash,#eff4fb)}
+.practice-sheet{background:linear-gradient(180deg,var(--subject-wash,#f3f2fa),#fff 36%)}.practice-sheet .practice-top strong,.practice-sheet .practice-mode select{color:var(--subject-ink,#485885)}
+.practice-sheet #checkDictation{background:#465f92;border-color:#465f92}.practice-sheet .practice-input-label label{color:#485e83}
+@media(max-width:390px){.topic-grid{gap:4px}.topic-card{padding:8px 6px}}

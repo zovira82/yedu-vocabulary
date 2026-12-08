@@ -1,13 +1,13 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-reader2';
-import {readStudyDocument,splitDocument} from './documents.js?v=20261208-reader2';
-import {materialKey,mergeMaterials} from './catalog.js?v=20261208-reader2';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-reader2';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-reader2';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-reader2';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-reader2';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-palette';
+import {readStudyDocument,splitDocument} from './documents.js?v=20261208-palette';
+import {materialKey,mergeMaterials} from './catalog.js?v=20261208-palette';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-palette';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-palette';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-palette';
+import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-palette';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-reader2';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-reader2';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-palette';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-palette';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const speakerIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>';
 const autoVoiceKey='yedu-auto-pronunciation';
@@ -224,7 +224,7 @@ function openReader(topic='all',focusId='',analysis=false){
  const meta=new Map(entries.map(n=>[n.id,knowledgeMeta(n)]));
  const options=values=>[...new Set(values)].sort().map(x=>`<option>${esc(x)}</option>`).join('');
  const mobile=matchMedia('(max-width:720px)');
- $('#main').innerHTML=`<div class="doc-reader">
+ $('#main').innerHTML=`<div class="doc-reader" data-subject="${esc(topic)}">
   <div class="doc-bar"><button class="text" id="readerBack">‹ 返回</button><strong>${esc(name)}</strong><div class="doc-actions">${!analysis&&entries.length?'<button id="organizeNotebook">梳理本册</button>':''}<button id="importNotebook">导入${analysis?'长难句':'笔记'}</button></div></div>
   <div class="doc-rail"><button class="doc-toggle" id="bookTocToggle" aria-controls="bookToc">☰　目录</button><span id="docLocation"></span></div>
   <div class="doc-frame"><button class="doc-scrim" hidden aria-label="收起目录"></button><div id="bookToc" class="doc-sidebar" aria-label="文档目录">
@@ -1367,7 +1367,7 @@ function renderDictation(celebrate=false){
   $('#previousDictation').onclick=()=>{state.index--;renderDictation();};$('#finishDictation').onclick=()=>goBack(()=>state.deckId==='@favorites'?favorites():deckView(state.deckId));$('#showMistakeNotes').onclick=()=>readNotebook(state.deckId==='@favorites'?'all':topicOf(deck));return;
  }
  const word=item.word,sentence=word.kind==='sentence';
- main.innerHTML=`<section class="practice-shell practice-sheet">${header}<progress class="practice-progress" value="${practiceSummary(state).mastered}" max="${state.total}" aria-label="本轮通过进度"></progress>${modes}
+ main.innerHTML=`<section class="practice-shell practice-sheet" data-subject="${esc(topicOf(deck))}">${header}<progress class="practice-progress" value="${practiceSummary(state).mastered}" max="${state.total}" aria-label="本轮通过进度"></progress>${modes}
  <div class="practice-question"><p>${esc(word.meaning)}</p>${!sentence&&word.source?`<details><summary>所属原句</summary><p>${esc(word.source)}</p></details>`:''}</div>
  <div class="practice-work" id="practiceWork"><div class="practice-editor" id="practiceEditor"><div class="practice-input-label"><label for="dictationInput">${item.retry?'再写一遍':'英文答案'}</label><span>${sentence?'允许不同的正确译法':'参考表达 '+spellTokens(word.word).length+' 个词'}</span></div>
  <textarea id="dictationInput" aria-label="英文答案" maxlength="2000" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${sentence?'写出完整译文':'填写单词或短语'}"></textarea>
