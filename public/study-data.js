@@ -1,4 +1,4 @@
-import {knowledgePrompt} from './knowledge.js?v=20261208-topic-colors';
+import {knowledgePrompt} from './knowledge.js?v=20261208-keywords';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',

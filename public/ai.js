@@ -1,6 +1,6 @@
 import {cleanPracticeGrade} from './practice.js?v=20261208-grading';
 import {vocabularyPrompt,readVocabularyResponse} from './vocabulary-import.js?v=20261208-workspace';
-import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261208-topic-colors';
+import {knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261208-keywords';
 const ENDPOINT='https://api.deepseek.com/chat/completions';
 export async function reviewCatalog({decks,key,model},request=fetch){
  if(!key||!model)throw Error('请先在设置保存 DeepSeek Key 和模型。');

@@ -1,12 +1,12 @@
 import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-workspace';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
 import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts} from './knowledge.js?v=20261208-topic-colors';
+import {NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-keywords';
 import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-topic-colors';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-keywords';
 import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-topic-colors';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-keywords';
 import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-import-fix';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
@@ -321,7 +321,8 @@ function openReader(topic='all',focusId='',analysis=false){
     const content=blocks.map((b,i)=>{
      const title=b.title.trim(),example=/^(?:材料)?(?:原例|例句|示例|原句)$/.test(title);
      const redundant=title===n.title||unified&&/^(核心总规则|核心翻译方法|分情况翻译规则|语序判定标准|原句解析)$/.test(title)||/^(?:核心规则|核心要点|正文|核心内容|笔记内容)$/.test(title);
-     const section=readerSection(example||redundant?{...b,title:''}:b,'note-'+position+'-'+i,false);
+     const lines=b.lines.map(line=>emphasizeNoteLine(line,meta.get(n.id).tags,unified));
+     const section=readerSection({...b,title:example||redundant?'':title,lines},'note-'+position+'-'+i,false);
      return example?`<div class="flow-example">${section}</div>`:section;
     }).join('');
     return `<article class="flow-entry" data-entry="${esc(n.id)}">${unified?`<p class="flow-subtopic">${esc(compactTitle||n.title)}</p>`:`<div class="flow-heading"><h2>${esc(n.title)}</h2></div>`}${content}${noteChecks(n)}

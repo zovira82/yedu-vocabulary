@@ -92,7 +92,7 @@ ${analysis?`必须覆盖：所有理解题干、排除选项和确定正确答�
 结构拆解用换行把英文原句分成短块；在原文片段外加 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标记。不要嵌套标记，不改写片段，移除标记后应还原原句。每块后用一句中文解释，不把几十个词挤成一大段。
 有关题目的句子必须注明题号，引用题干与相关选项的原文，给出证据句和同义替换，解释为何支持正确选项以及干扰项的具体偷换点。没有题号、答案或充分依据时直接省略相应字段与结论，不编造，也不写“未提供”“待核对”等占位提示。与题目无关的句子写清选取价值。`:`按题型归入同一本笔记，再按内容归入 chapter：词汇与表达、解题技巧、句法与原句、错题复盘。同题型同章的相关内容合写成一节，用 Markdown 小标题区分要点，不要每个词、每个错误各建一条。混合材料按题型和章节分组。同一课的从句翻译（含定语、状语、名词性从句及课内补充）合成一份「从句翻译」，不同从句类型用简短行内标签，原例紧随规则，不为每个步骤单独命名。每节用复习时会查找的具体问题命名，例如「转折后怎样定位答案」。tags 第一项用稳定、可复用的考点名，如「同义替换」「转折」「介词搭配」，同一材料的相同考点统一用词。例子、适用条件和例外紧跟对应规则。
 原笔记：保留必要规则、适用条件、材料原例和针对原例的解释。材料归纳：只保留可复用的规则和原文证据。
-短笔记直接写规则，紧接材料原例和必要解释。只在切换实质考点时设小标题，不给每段加“核心规则”“总结”“原例”等固定标题。词汇直接列词义与用法，方法讲清判断步骤，简单知识点一两句即可，无须固定栏目。材料有原例时优先逐字引用；缺少例句且有助于理解时，可给一个符合语境的简短例句，另起一行写「AI 补例」。可按需补充简短释义、译文或搭配。长原句可另行结构拆解，使用 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标出原文结构并分行。
+每段只在确实影响判断的信号词、关键区别或操作词上用 **加粗**，通常一至两处；不加粗整句。短笔记直接写规则，紧接材料原例和必要解释。只在切换实质考点时设小标题，不给每段加“核心规则”“总结”“原例”等固定标题。词汇直接列词义与用法，方法讲清判断步骤，简单知识点一两句即可，无须固定栏目。材料有原例时优先逐字引用；缺少例句且有助于理解时，可给一个符合语境的简短例句，另起一行写「AI 补例」。可按需补充简短释义、译文或搭配。长原句可另行结构拆解，使用 {{主干|英文片段}}、{{从句|英文片段}}、{{修饰|英文片段}}、{{信号|英文片段}} 标出原文结构并分行。
 错题只写「错在哪里 → 原文/答案依据 → 正确判断 → 下次怎样识别」，每部分 1–3 句。错误必须来自我的实际作答，区分审题、定位、词义、句法、逻辑与选项干扰，不写“粗心”“加强练习”等空话。没有我的作答不得宣称是我的错题。
 阅读必须检查原文、题干和全部选项中的考点与同义替换；翻译笔记讲方法、搭配和错误规则，不输出默写词表；听力保留证据句、同义替换和干扰项。`}
 ${topic==='auto'?'根据实际内容逐条判断 topic：listening（听力）、reading（阅读）、translation（翻译）、writing（写作）、other（通用知识）。一份文档可拆到不同题型，不按文件名硬归类。':''}
@@ -114,6 +114,22 @@ export function normalizeChecks(checks){
 }
 
 // Older sentence analyses use inline Chinese field names instead of Markdown.
+export function emphasizeNoteLine(text,tags=[],clauseTranslation=false){
+ if(!text||/\*\*|`|\{\{/.test(text))return text;
+ const terms=tags.filter(tag=>typeof tag==='string'&&tag.trim().length>=2).map(tag=>tag.trim());
+ if(clauseTranslation)terms.push('引导词','先行词','前置','后置','顺译','逆译','修饰对象','when','whereas','although','unless','because','which','whose');
+ if(!terms.length)return text;
+ const patterns=[...new Set(terms)].sort((a,b)=>b.length-a.length).map(term=>{
+  const literal=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return /^[a-z][\w '-]*$/i.test(term)?'\\b'+literal+'\\b':literal;
+ });
+ const seen=new Set();
+ return text.replace(new RegExp(patterns.join('|'),'gi'),match=>{
+  const key=match.toLowerCase();if(seen.size>=2||seen.has(key))return match;
+  seen.add(key);return '**'+match+'**';
+ });
+}
+
 export function readingSections(markdown,analysis=false){
  const groups=[];let section={title:'',level:2,lines:[]};
  const finish=()=>{if(section.title||section.lines.some(line=>line.trim()))groups.push(section);};
