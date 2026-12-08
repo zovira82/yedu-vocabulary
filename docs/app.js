@@ -1012,32 +1012,77 @@ function shuffle(items){
  for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}
  return items;
 }
+let studyRun;
+const quickWordKey=w=>JSON.stringify([w.deckId,w.id]);
+function saveQuickProgress(current){
+ const key=studyRun.key+current.quick;
+ const snapshot={order:current.queue.map(quickWordKey),pool:current.choicePool.map(quickWordKey),done:current.done,
+  hits:current.hits,misses:current.misses,answers:current.answers,picked:current.picked,revealed:current.revealed,reference:current.reference};
+ try{localStorage.setItem(key,JSON.stringify(snapshot));}catch{if(!studyRun.storageWarning){studyRun.storageWarning=true;toast('本轮进度已保留，当前设备未能保存速刷记录。');}}
+}
+function quickSession(format,fresh=false){
+ const base=studyRun.normal,queue=[...studyRun.order];
+ const current={...base,quick:format,queue,initial:queue.length,done:0,hits:0,misses:0,revealed:false,hint:false,answers:null,picked:null,reference:null};
+ if(fresh)return current;
+ try{
+  const saved=JSON.parse(localStorage.getItem(studyRun.key+format));
+  if(!saved||!Array.isArray(saved.order)||!Array.isArray(saved.pool))return current;
+  const available=new Map(queue.map(w=>[quickWordKey(w),w])),previous=new Set(saved.pool);
+  current.queue=[...new Set(saved.order)].map(k=>available.get(k)).filter(Boolean);
+  current.queue.push(...queue.filter(w=>!previous.has(quickWordKey(w))));
+  current.done=queue.length-current.queue.length;
+  current.hits=Number.isInteger(saved.hits)?saved.hits:0;current.misses=Number.isInteger(saved.misses)?saved.misses:0;
+  const first=current.queue[0];
+  if(first&&saved.order[0]===quickWordKey(first)&&first.meaning===saved.reference){
+   current.answers=Array.isArray(saved.answers)&&saved.answers.every(v=>typeof v==='string')?saved.answers:null;
+   current.picked=Number.isInteger(saved.picked)?saved.picked:null;
+   current.revealed=!!saved.revealed;
+  }
+ }catch{}
+ return current;
+}
+function switchStudyFormat(format){
+ if(format==='normal'){session=studyRun.normal;}
+ else{
+  if(!studyRun.formats.has(format))studyRun.formats.set(format,quickSession(format));
+  session=studyRun.formats.get(format);lastQuick=format;
+  try{localStorage.setItem('yedu-quick-mode',format);}catch{}
+ }
+ renderReview();
+}
 function openStudySettings(word){
  const dialog=$('#studySettingsDialog');
  $('#studyAutoVoice').checked=autoVoice;$('#studyRandom').checked=randomOrder;$('#studyFormat').value=session.quick||'normal';
+ $('#editCurrent').disabled=!word;
  $('#studyRandom').onchange=e=>{
   randomOrder=e.target.checked;
   const [first,...remaining]=session.queue;
-  session.queue=[first,...(randomOrder?shuffle(remaining):remaining.sort((a,b)=>a.bookOrder-b.bookOrder))];
+  if(first)session.queue=[first,...(randomOrder?shuffle(remaining):remaining.sort((a,b)=>a.bookOrder-b.bookOrder))];
+  if(session.quick)saveQuickProgress(session);
   try{localStorage.setItem('yedu-random-order',randomOrder?'on':'off');}catch{}
  };
  $('#studyFormat').onchange=e=>{
-  const format=e.target.value;
-  session.quick=format==='normal'?'':format;
-  if(session.quick){lastQuick=format;try{localStorage.setItem('yedu-quick-mode',format);}catch{}}
-  session.revealed=false;session.hint=false;session.picked=null;session.answers=null;renderReview();
+  switchStudyFormat(e.target.value);
+  const next=session.queue[0];$('#editCurrent').disabled=!next;
+  $('#editCurrent').onclick=()=>next&&editWord(next.deckId,next.id,renderReview);
  };
- $('#editCurrent').onclick=()=>editWord(word.deckId,word.id,renderReview);
+ $('#editCurrent').onclick=()=>word&&editWord(word.deckId,word.id,renderReview);
  showAppDialog(dialog);
 }
 function renderQuick(current,queued,newCard){
  if(!queued){
-  stopPronunciation();
-  $('#main').innerHTML=`<section class="review"><h1>速刷完成</h1><p>本轮已看完 ${current.done} 个词。</p><button class="primary" id="finishQuick">返回</button></section>`;
-  $('#finishQuick').onclick=exitReview;return;
+  saveQuickProgress(current);stopPronunciation();
+  $('#main').innerHTML=`<section class="review"><div class="reviewtop"><button class="text" id="finishQuick">返回</button><span>本轮记录</span><button class="text" id="openStudySettings">设置</button></div><h1>速刷完成</h1><p>本轮已看完 ${current.done} 个词。</p>${current.quick==='quiz'?`<p>答对 ${current.hits} · 答错 ${current.misses}</p>`:''}<button class="primary" id="restartQuick">再刷一遍</button></section>`;
+  $('#finishQuick').onclick=exitReview;$('#openStudySettings').onclick=()=>openStudySettings(null);
+  $('#restartQuick').onclick=()=>{session=quickSession(current.quick,true);studyRun.formats.set(current.quick,session);renderReview(true);};return;
  }
  const saved=activeDecks().find(d=>d.id===queued.deckId)?.words.find(w=>w.id===queued.id);
  const word={...queued,...saved};
+ const cardKey=quickWordKey(word);
+ if((current.activeCard&&current.activeCard!==cardKey)||(current.reference!=null&&current.reference!==word.meaning)){
+  current.revealed=false;current.picked=null;current.answers=null;
+ }
+ current.activeCard=cardKey;
  if(current.quick==='quiz'&&!current.answers){
   const meanings=w=>new Set(definitionGroups(w).flatMap(g=>g.senses));
   const correct=meanings(word),options=[word.meaning];
@@ -1048,18 +1093,29 @@ function renderQuick(current,queued,newCard){
   current.answers=shuffle(options);
  }
  const quiz=current.quick==='quiz'&&current.answers.length>1;
+ const wrong=quiz&&current.revealed;
+ current.reference=word.meaning;saveQuickProgress(current);
  $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${quiz?'选义速刷':'卡片速刷'} · ${current.done+1} / ${current.initial}</span><button class="text" id="openStudySettings">设置</button></div>
- <div class="quick-content"><div class="wordcenter"><h1 class="word">${esc(word.word)}</h1><div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div></div>
- ${current.revealed?`<section class="quick-definitions" aria-label="完整释义"><div class="quick-definition-heading"><strong>完整释义</strong>${quiz?`<span>${current.answers[current.picked]===word.meaning?'✓ 选对了':'需再记一遍'}</span>`:''}</div><div id="quickMeanings">${meaningsHtml(word)}</div></section>`:''}
- ${quiz?`<div class="quiz-options">${current.answers.map((m,i)=>`<button class="secondary" data-answer="${i}" data-verdict="${current.revealed?(m===word.meaning?'right':i===current.picked?'wrong':''):''}" ${current.revealed?'disabled':''}>${esc(m)}${current.revealed&&m===word.meaning?' ✓':current.revealed&&i===current.picked?' ×':''}</button>`).join('')}</div>`:''}</div><div class="studycontrols">${!quiz||current.revealed?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':'查看释义'}</button>`:''}</div></section>`;
+ <div class="quick-content quick-round"><div class="wordcenter"><h1 class="word">${esc(word.word)}</h1><div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div></div>
+ ${current.revealed?`<section class="quick-definitions ${wrong?'quick-correction':''}" aria-label="完整释义">${wrong?`<div class="quick-error" role="status"><strong>选错了</strong><span>你选了　${esc(current.answers[current.picked])}</span></div>`:''}<div class="quick-definition-heading"><strong>完整释义</strong></div><div id="quickMeanings">${meaningsHtml(word)}</div></section>`:''}
+ ${quiz&&!wrong?`<div class="quick-question">选择对应的释义</div><div class="quiz-options">${current.answers.map((m,i)=>`<button class="quiz-choice" data-answer="${i}"><span aria-hidden="true">${String.fromCharCode(65+i)}</span><b>${esc(m)}</b></button>`).join('')}</div>`:''}</div><div class="studycontrols">${!quiz||wrong?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':'查看释义'}</button>`:''}</div></section>`;
  if(current.revealed&&!word.otherMeanings)void enrichStudyWord(word);
  $('#exitStudy').onclick=exitReview;$('#openStudySettings').onclick=()=>openStudySettings(word);
  $('#speakWord').onclick=()=>speak(word.word,true);
  if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,true,true);
- document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{current.picked=Number(b.dataset.answer);current.revealed=true;renderReview();});
+ function advance(){
+  current.queue.shift();current.done++;current.revealed=false;current.picked=null;current.answers=null;renderReview(true);
+ }
+ document.querySelectorAll('[data-answer]').forEach(button=>button.onclick=()=>{
+  if(current!==session||current.queue[0]!==queued||current.revealed)return;
+  const choice=Number(button.dataset.answer);
+  if(current.answers[choice]===word.meaning){current.hits++;advance();return;}
+  current.misses++;current.picked=choice;current.revealed=true;renderReview();
+  $('#quickAdvance')?.focus({preventScroll:true});
+ });
  if($('#quickAdvance'))$('#quickAdvance').onclick=()=>{
   if(!current.revealed){current.revealed=true;renderReview();return;}
-  current.queue.shift();current.done++;current.revealed=false;current.picked=null;current.answers=null;renderReview(true);
+  advance();
  };
 }
 function startStudy(deckId, mode = 'new', startId) {
@@ -1070,8 +1126,10 @@ function startStudy(deckId, mode = 'new', startId) {
  const queue=startQueue(words,manual).map((word,index)=>({...word,bookOrder:index,reviewsAtStart:!!word.reviews}));
  if(randomOrder)shuffle(queue);
  const reviewTotal=queue.filter(word=>word.reviewsAtStart).length;
- session={quick:mode==='quick'?lastQuick:'',choicePool:words,queue,checkpoint:[],initial:queue.length,done:0,newDone:0,reviewDone:0,reviewTotal,
+ session={quick:'',choicePool:words,queue,checkpoint:[],initial:queue.length,done:0,newDone:0,reviewDone:0,reviewTotal,
    start:Date.now(),revealed:false,grade:null,hint:false,manual,deckId,origin:view};
+ studyRun={normal:session,order:[...queue],formats:new Map(),key:'yedu-quick-progress:'+JSON.stringify([deckId,mode,startId||''])+':'};
+ if(mode==='quick'){session=quickSession(lastQuick);studyRun.formats.set(lastQuick,session);}
  view='review'; nav(); renderReview(true);
 }
 

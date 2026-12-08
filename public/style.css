@@ -278,3 +278,14 @@ button:where(:not(.recall-page *)):focus-visible,summary:where(:not(.recall-page
 .quick-definition-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;color:#456454;font-size:13px}
 .quick-definition-heading span{font-size:12px;font-weight:500}
 .quick-definitions .dictionary-senses{font-size:17px}
+
+.quick-round{padding:0 3px 8px}.quick-round .wordcenter{padding:clamp(18px,6dvh,55px) 4px clamp(14px,4dvh,30px)}
+.quick-question{font-size:13px;font-weight:600;color:#56667c;margin-bottom:8px}
+.quick-round .quiz-options{display:grid;grid-template-columns:1fr;gap:8px;margin:0}
+.quiz-choice{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:13px;text-align:left;min-height:52px;padding:10px 14px;color:#27354b;background:#fff;border:1px solid #d5dfeb;border-radius:10px}
+.quiz-choice span{display:grid;place-items:center;width:28px;height:28px;background:#eef2fa;color:#48638c;border-radius:7px;font:600 14px/1 Arial,sans-serif}
+.quiz-choice b{font-size:16px;line-height:1.5;overflow-wrap:anywhere;font-weight:550}
+.quick-error{padding:10px 12px;margin-bottom:14px;background:#fff2e7;border-left:3px solid #c48352;color:#864b28;overflow-wrap:anywhere}
+.quick-error strong,.quick-error span{display:block}.quick-error span{font-size:13px;margin-top:2px}
+@media(hover:hover) and (pointer:fine){.quiz-choice:hover{background:#f5f8fd;border-color:#9db2cf}}
+@media(max-height:600px){.quick-round .wordcenter{padding:8px 0}.quiz-choice{min-height:42px;padding:6px 12px}}
