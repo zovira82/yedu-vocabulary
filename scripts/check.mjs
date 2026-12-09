@@ -366,7 +366,7 @@ const localBook=parseText(sixHundred);
 assert.equal(localBook.length,600);assert.equal(normalizeWords(localBook).length,600);
 assert.equal(localBook[0].word,'transient');assert.equal(localBook[599].meaning,'adj.短暂的');
 assert.ok(localBook.every(row=>!row.collocations.includes('【')&&!row.collocations.includes('冲刺')));
-const {readVocabularyResponse}=await import('../public/vocabulary-import.js');
+const {vocabularyPrompt,readVocabularyResponse}=await import('../public/vocabulary-import.js');
 let malformedAttempts=0;
 const repaired=await collectVocabulary('transient',async part=>{
  malformedAttempts++;
@@ -539,3 +539,21 @@ const dsPaper=await organizeDirect({mode:'examTranslation',text:'一份翻译材
  assert.match(JSON.parse(opts.body).messages[0].content,/按英文语序/);return gradeResponse(promptParsed);
 });
 assert.equal(dsPaper.notes.length,1);assert.equal(dsPaper.words.length,2);
+
+const duplicateBooks={decks:[
+ {id:'r',words:[{id:'g1',word:'Generate',meaning:'产生',reviews:3,due:45,progressAt:5}]},
+ {id:'t',words:[{id:'g2',word:'generate',meaning:'产生',source:'另一原句'},{id:'g3',word:'GENERATE',meaning:'发电',source:'电力'}]}],history:[]};
+const sharedBooks=mergeLearning(duplicateBooks,{decks:[],history:[]}).decks;
+const sharedWords=sharedBooks.flatMap(d=>d.words.map(w=>({...w,deckId:d.id})));
+assert.equal(studyWords(sharedWords,'new').length,0);
+assert.equal(studyWords(sharedWords,'manual').length,1);
+assert.equal(studyWords(sharedWords,'manual','t')[0].otherMeanings,'发电');
+assert.equal(studyWords(sharedWords,'due',null,null,46).length,1);
+assert.deepEqual(practiceWords(sharedBooks[1].words,'words',false).map(w=>w.meaning),['产生','发电']);
+const clauseUnits=['which has generated remarkable economic benefits','has generated','remarkable economic benefits'].map(word=>({word,meaning:word,source:'同一句'}));
+assert.deepEqual(translationUnits(clauseUnits),clauseUnits.slice(1));
+assert.ok(doubaoPrompt({topic:'translation',year:'2025',month:'6',paper:'1'}).includes('整段从句'));
+assert.ok(vocabularyPrompt('examTranslation').includes('整段从句'));
+
+assert.equal(studyWords([{word:'set up',meaning:'建立'},{word:'Set  Up',meaning:'设立'}],'quick').length,1);
+assert.equal(translationUnits([{word:'which has generated remarkable economic benefits for farmers',source:'同一句'},...clauseUnits.slice(1)]).length,3);

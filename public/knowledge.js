@@ -55,7 +55,7 @@ export function noteChapter(note){
 }
 
 export const examTranslationRules = '遇到六级段落翻译真题，将整道题写成一篇 notes，topic 填 translation，chapter 填真题。套卷按用户指定或导入页所选优先于截图标号；已知的年份、月份、套号写入 exam 的 year、month、paper，标题用题目的具体主题。普通课程笔记和自选短语保持原分类。逐句对照，不改中文题面，不把老师为讲语序而挪动的中文当作原句。每句在 markdown 里独占三行，格式依次为 题目原句：“……”、按英文语序：“……”、英文：“……”。第二行用中文按译文顺序移动对应成分；第三行优先用课堂译文，缺译时据原句补全。保留原材料所有可辨认的高亮、粗体、下划线重点。用 ==黄|片段==、==绿|片段==、==蓝|片段==、==粉|片段== 标出成分，对应成分在三行用同色；用 **重点** 保留强调。仅在确有难点时紧随原例补一两句解释，不给每句堆小标题。';
-export const examPracticeRules = '连续真题段落一次输出并列的 notes 和 words 数组。每个中文原句依次编号 sourceIndex（从 1 开始），给一张完整 sentence 和覆盖该句的互不重复 phrase。sentence 的 word 必须与对应笔记英文行去掉外层引号和标记后完全相同，meaning 和 source 均为题目原句。词块用同一版译文的完整表达，example 与 translation 用所属句的英文和题目中文。练习字段不含高亮标记。纯词组清单只输出原有完整词组，不另造笔记或整句。';
+export const examPracticeRules = '连续真题段落一次输出并列的 notes 和 words 数组。每个中文原句依次编号 sourceIndex（从 1 开始），给一张完整 sentence 和覆盖该句的互不重复 phrase。sentence 的 word 必须与对应笔记英文行去掉外层引号和标记后完全相同，meaning 和 source 均为题目原句。对连续段落，一张词块卡只考一个能单独回想的搭配或术语，通常 2–5 个英文词；固定表达确有需要可更长。遇到含主语和谓语的从句，分别取其中的动词搭配、名词短语；整段从句、并列的两个动作不作 phrase。比如 which has generated remarkable economic benefits，拆作 has generated（已产生）和 remarkable economic benefits（显著经济效益），which 的连接作用留在笔记；不再单列 generate 或 economic。每句检查是否有可继续拆出独立考点的长块，同时保全专名、固定搭配和用户给定的词组边界。词块用同一版译文的完整表达，example 与 translation 用所属句的英文和题目中文。练习字段不含高亮标记。纯词组清单只输出原有完整词组，不另造笔记或整句。';
 
 export function normalizeKnowledge(rows,{topic='reading',kind='note',origin='provided',source='',exam}={}) {
  if(!Array.isArray(rows)||rows.length>80)throw Error('每次最多导入 80 条笔记或长难句，请分批整理。');

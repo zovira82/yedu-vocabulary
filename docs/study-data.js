@@ -1,4 +1,4 @@
-import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261208-paper-prompt';
+import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261209-recall';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -48,10 +48,10 @@ export function doubaoPrompt(exam, mode = 'words') {
     : `请整理我提供的六级${TOPICS[exam.topic]}材料，归档到「${examTitle(exam)}」。以我提供的题目、译文和课堂内容为依据，不根据年份编造真题。`;
   const wordRules = translation
     ? `用途是看中文默写，最终能写出整篇翻译的每个部分，不是只挑十个左右的重点词。逐句覆盖全部原文，不限制总条数，不按“重要程度”删掉需要写出的表达。
-若输入已是词汇或短语清单，每条保留原边界，直接做成一道默写题，不拆分、不缩写、不另造整句。以下逐句要求仅适用于连续段落。按原文顺序逐句编号，每句生成最少的一组互不重叠的完整表达块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。单词已包含在表达块里就不单独出题；短语已包含在更完整的表达里就不再重复拆分。只有不属于任何表达块、确实值得单独记忆的词才用 kind="word"。所有条目放进同一个 words 数组。
+若输入已是词汇或短语清单，每条保留原边界，直接做成一道默写题，不拆分、不缩写、不另造整句。以下逐句要求仅适用于连续段落。按原文顺序逐句编号，每句按独立考点生成互不重叠的小词块（kind="phrase"），最后生成该句完整译文（kind="sentence"）。单词已包含在表达块里就不单独出题；短语已包含在更完整的表达里就不再重复拆分。只有不属于任何表达块、确实值得单独记忆的词才用 kind="word"。所有条目放进同一个 words 数组。
 每条填 source 为所属句的完整中文原文，sourceIndex 为从 1 开始的原句编号。相同表达跨句出现时只出一道题，在 notes 记录其他原句来源。
 表达块合起来须覆盖主干动作、对象、修饰、时间地点、数量、因果转折等每个实义片段，不遗漏分句；不要同时给 care、elderly care、elderly care model 三层重叠答案。优先完整、常用、可复用的搭配。仅 a、the、is、of 等基础功能词无需单独出题，完整短语和句子必须保留它们。
-word 放一个英文答案。单词或短语通常 1–8 个词；kind="sentence" 允许完整句子及标点，最长 600 字符。不用省略号代替原文，不用 sb./sth. 占位符，不把多个答案用斜杠连接。
+word 放一个英文答案。每张短语卡只考一个搭配或术语；kind="sentence" 允许完整句子及标点，最长 600 字符。不用省略号代替原文，不用 sb./sth. 占位符，不把多个答案用斜杠连接。
 meaning 只写与当前语境对应的一条中文含义，必要时加中文语境，不能含英文答案，不能把多个无关义项堆成默写题。
 alternatives 只收录在该中文题面下可以直接替代的完整英文答案。仅意思相近、词性不同或介词搭配不同的表达放在 synonyms 或 distinctions，不能当成正确答案。
 kind="sentence" 的 meaning 是整句中文原文；其他 meaning 是该表达块的中文。整句允许多种译法，列出适用于本题的 alternatives。
@@ -180,21 +180,41 @@ export function lookupForms(value) {
   return [...new Set(forms)];
 }
 
+export function vocabularyKey(word) {
+  return String(word.word||'').normalize('NFKC').toLowerCase().trim().replace(/[’‘]/g,"'").replace(/[‐‑–]/g,'-').replace(/\s+/g,' ');
+}
+
+// Keep the original source rows available to sentence practice and sync.
+export function uniqueVocabulary(words, byMeaning=false) {
+  const entries=new Map();
+  for(const word of words){
+    const key=vocabularyKey(word)+(byMeaning?'|'+word.meaning.trim():'');
+    const first=entries.get(key);
+    if(!first){entries.set(key,word);continue;}
+    const senses=value=>String(value||'').split(/[；;\n]/).map(v=>v.trim()).filter(Boolean);
+    const primary=new Set(senses(first.meaning));
+    const others=[...new Set([...senses(first.otherMeanings),...senses(word.meaning),...senses(word.otherMeanings)])].filter(s=>!primary.has(s));
+    entries.set(key,{...first,otherMeanings:others.join('；')});
+  }
+  return [...entries.values()];
+}
+
 export function studyWords(words, mode = 'new', deckId, startId, now = Date.now()) {
   let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&!word.deleted&&(!deckId||word.deckId===deckId));
-  if(mode==='quick')return pool;
+  if(mode==='quick')return uniqueVocabulary(pool);
   if(mode==='from'){
     const index=pool.findIndex(word=>word.id===startId);
-    return index<0?[]:pool.slice(index);
+    return index<0?[]:uniqueVocabulary(pool.slice(index));
   }
   if(mode!=='favorites'){
     const translations=pool.filter(word=>word.topic==='translation'),kept=new Set(translationUnits(translations));
     pool=pool.filter(word=>word.topic!=='translation'||kept.has(word));
   }
+  if(mode==='favorites')return uniqueVocabulary(pool.filter(word=>word.starred));
+  pool=uniqueVocabulary(pool);
   if(mode==='new'||mode==='book')return pool.filter(word=>!word.reviews);
   if(mode==='due')return pool.filter(word=>word.reviews&&(!word.due||word.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0));
   if(mode==='manual')return pool.filter(word=>word.reviews);
-  if(mode==='favorites')return pool.filter(word=>word.starred);
   return [];
 }
 
@@ -220,14 +240,31 @@ export function hasCheckpoint({queue, checkpoint}) {
 
 export function translationUnits(words){
  const rows=words.filter(word=>!word.deleted&&!word.suspended&&word.kind!=='sentence');
- const normalized=rows.map(word=>' '+spellTokens(word.word).join(' ')+' ');
- const contains=(outer,inner)=>{
-  const a=spellTokens(outer),b=spellTokens(inner);if(a.length<=b.length||a.length>12)return false;
-  return a.some((_,start)=>start+b.length<=a.length&&b.every((token,i)=>lookupForms(token).some(form=>lookupForms(a[start+i]).includes(form))));
- };
- return rows.filter((word,index)=>!rows.some((other,j)=>j!==index&&(word.deckId||'')===(other.deckId||'')&&
-  ((normalized[j]===normalized[index]&&word.meaning===other.meaning&&j<index)||
-   (word.source||'')===(other.source||'')&&contains(other.word,word.word))));
+ const groups=new Map();
+ for(const row of rows){
+  const key=JSON.stringify([row.deckId||'',row.source||'']);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(row);
+ }
+ const hidden=new Set();
+ for(const group of groups.values()){
+  const parts=group.map(row=>spellTokens(row.word));
+  const covers=(outer,inner)=>outer.length>inner.length&&outer.some((_,start)=>inner.length&&start+inner.length<=outer.length&&inner.every((token,i)=>lookupForms(token).some(form=>lookupForms(outer[start+i]).includes(form))));
+  for(let i=0;i<group.length;i++){
+   const outer=parts[i];
+   if(outer.length<2)continue;
+   const clause=outer.length>5||/^(which|who|because|although|whereas|when|while)\b/i.test(group[i].word);
+   if(clause){
+    // Hide a legacy clause only if its content is already covered by smaller cards.
+    const within=parts.filter(inner=>inner.length>=2&&inner.length<=5&&covers(outer,inner));
+    const covered=new Set(within.flat());
+    if(within.length>=2&&outer.every(t=>covered.has(t)||['which','who','that','and','a','an','the'].includes(t)))hidden.add(group[i]);
+   }else{
+    parts.forEach((inner,j)=>{if(covers(outer,inner))hidden.add(group[j]);});
+   }
+  }
+ }
+ return rows.filter(word=>!hidden.has(word));
 }
 export function exampleIssue(word){
  if(!word.example?.trim())return '';

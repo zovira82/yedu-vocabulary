@@ -1,13 +1,13 @@
-import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261208-paper-prompt';
+import {collectVocabulary,preserveInputExamples,numberedEntries,mapBatches} from './vocabulary-import.js?v=20261209-recall';
 import {readStudyDocument,splitDocument} from './documents.js?v=20261208-workspace';
-import {materialKey,mergeMaterials} from './catalog.js?v=20261208-workspace';
-import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261208-paper-prompt';
-import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261208-grading';
-import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,alignPaperPractice,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261208-paper-prompt';
-import {syncSettings,storeSyncSettings,mergeLearning,syncLearning,saveLearningData} from './sync.js?v=20261208-sync-refresh';
+import {materialKey,mergeMaterials} from './catalog.js?v=20261209-recall';
+import {noteReadingParts,NOTE_CHAPTERS,noteChapter,cleanMarkdown,knowledgeMeta,normalizeKnowledge,parseKnowledge,knowledgePrompt,readingSections,noteBlocks,noteTakeaway,readingChunks,annotationParts,emphasizeNoteLine} from './knowledge.js?v=20261209-recall';
+import {practiceWords,newPractice,recordPractice,practiceSummary,localGrade,snapshotPractice,restorePractice} from './practice.js?v=20261209-recall';
+import {TOPICS,PARTS,WORD_DETAILS,hasOriginalExample,uniqueVocabulary,vocabularyKey,translationUnits,BASIC_WORDS,lookupForms,examTitle,topicOf,splitImport,alignPaperPractice,doubaoPrompt,noteSections,spellTokens,spellingSlots,studyWords,startQueue,advanceQueue,hasCheckpoint} from './study-data.js?v=20261209-recall';
+import {syncSettings,storeSyncSettings,mergeLearning,shareVocabularyProgress,syncLearning,saveLearningData} from './sync.js?v=20261209-recall';
 import {loadApiSettings,saveApiSettings} from './settings.js';
-import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261208-paper-prompt';
-import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261208-paper-prompt';
+import {organizeDirect,gradeTranslation,reviewKnowledge,reviewCatalog,summarizeNotebook} from './ai.js?v=20261209-recall';
+import {definitionGroups,additionalMeanings,parseNumberedList,parseText,normalizeWords,schedule,recognize} from './core.js?v=20261209-recall';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Touch browsers may delay :active until release. Paint the contact without delaying native clicks or scroll.
 let touchPress=null;
@@ -106,14 +106,14 @@ window.addEventListener('popstate',event=>{
 try{const saved=loadApiSettings(localStorage);apiKey=saved.key;model=saved.model;}catch{toast('API 设置读取失败，请重新保存设置。');}
 try{const saved=localStorage.getItem(KEY);if(saved){data=mergeLearning(JSON.parse(saved),{decks:[],history:[]});}}catch{toast('学习数据读取失败。原数据未覆盖，请先导出备份。');}
 function toast(t,undo){$('#toast').textContent=t;if(undo){const button=document.createElement('button');button.className='text';button.textContent='撤销';button.onclick=()=>{undo();$('#toast').classList.remove('show');};$('#toast').append(button);}$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),undo?8000:4000);}
-function persist(next,sync=true){try{saveLearningData(localStorage,KEY,next);data=next;if(sync)scheduleSync();return true;}catch{toast('浏览器保存失败，请先导出备份或释放存储空间。');return false;}}
+function persist(next,sync=true){try{shareVocabularyProgress(next.decks);saveLearningData(localStorage,KEY,next);data=next;if(sync)scheduleSync();return true;}catch{toast('浏览器保存失败，请先导出备份或释放存储空间。');return false;}}
 function activeDecks(){return data.decks.filter(deck=>!deck.deleted);}
 function allWords(includeSentences=false){return activeDecks().flatMap(d=>d.words.filter(w=>!w.deleted).filter(w=>includeSentences||w.kind!=='sentence').map(w=>({...w,deckId:d.id,deckTitle:d.title,topic:topicOf(d)})));}
 function today(){return new Date().toLocaleDateString('sv-SE');}
 function dueWords(){return studyWords(allWords(),'due');}
 function nav(){document.body.dataset.page=view;stopPronunciation();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#deckcount').textContent=activeDecks().filter(deck=>!isNotebook(deck)).length;document.body.classList.toggle('studying',view==='review');document.body.classList.toggle('dictating',view==='dictation');syncPracticeViewport();$('#main').classList.toggle('home-page',view==='home');}
 function card(deck) {
- const topic=topicOf(deck),count=deck.words.filter(w=>!w.deleted).filter(w=>w.kind!=='sentence').length,sentences=deck.words.filter(w=>!w.deleted).filter(w=>w.kind==='sentence').length;
+ const topic=topicOf(deck),count=uniqueVocabulary(deck.words.filter(w=>!w.deleted&&w.kind!=='sentence')).length,sentences=deck.words.filter(w=>!w.deleted).filter(w=>w.kind==='sentence').length;
  const title=deck.title;
  const noteOnly=isNotebook(deck);
  return `<button data-subject="${esc(topic)}" class="material-row ${noteOnly?'is-note':''}" ${noteOnly?'data-note':'data-deck'}="${esc(deck.id)}">
@@ -685,6 +685,7 @@ function deckView(id, tab = 'words') {
  $('#main').innerHTML=`<button class="text back" id="backLibrary">‹ 返回</button><h1>${esc(deck.title)}</h1>
  ${examNote?`<button class="chapter-hit exam-pin" id="linkedNote">${esc(examNote.title)} ›</button>`:''}
  <div class="deck-actions deck-workflows" data-subject="${activeTopic}"><div class="deck-action-set"><span>记忆</span><div>${newCount?`<button class="primary" id="deckStudy">${activeTopic==='translation'?'词块记忆':'背新词'} · ${newCount}</button>`:''}
+ ${(newCount||learnedCount)?'<button class="secondary" id="meaningStudy">看释义背词</button>':''}
  ${learnedCount?'<button class="secondary" id="deckReview">复习已学词</button>':''}
  ${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="deckQuick">单词速刷</button>':''}</div></div>
  <div class="deck-action-set"><span>默写</span><div>${deck.words.some(w=>!w.deleted&&!w.suspended&&w.kind!=='sentence')?'<button class="secondary" id="phraseDictation">词语默写</button>':''}${activeTopic==='translation'||sentences.length?'<button class="secondary" id="deckDictation">整句默写</button>':''}</div></div>
@@ -700,6 +701,7 @@ function deckView(id, tab = 'words') {
  $('#extendDeck').onclick=()=>openImport(deck.exam||{topic:activeTopic},deck.id);
  $('#renameDeck').onclick=()=>editMaterial(id);$('#deleteDeck').onclick=()=>deleteItem(id);
  if($('#deckStudy'))$('#deckStudy').onclick=()=>startStudy(id,'new');
+ if($('#meaningStudy'))$('#meaningStudy').onclick=()=>startStudy(id,'meaning');
  if($('#deckReview'))$('#deckReview').onclick=()=>startStudy(id,'manual');
  if($('#phraseDictation'))$('#phraseDictation').onclick=()=>startDictation(id,'words');
  if($('#deckQuick'))$('#deckQuick').onclick=()=>startStudy(id,'quick');
@@ -711,8 +713,8 @@ function deckView(id, tab = 'words') {
  if(!$('#wordRows'))return;
  const render=()=>{
   const query=$('#wordSearch').value.trim().toLowerCase();
-  const entries=(activeTopic==='translation'&&!$('#fullWordList')?.checked?translationUnits(deck.words):deck.words)
-   .filter(word=>!word.deleted&&word.kind!=='sentence');
+  const entries=uniqueVocabulary((activeTopic==='translation'&&!$('#fullWordList')?.checked?translationUnits(deck.words):deck.words)
+   .filter(word=>!word.deleted&&word.kind!=='sentence'));
   const matches=entries.filter(word=>[word.word,word.meaning,word.otherMeanings,word.source].filter(Boolean).join(' ').toLowerCase().includes(query));
   $('#wordCount').textContent=query?`${matches.length} / ${entries.length} 项`:`${entries.length} 项`;
   let source='';
@@ -798,7 +800,7 @@ function editSentence(deckId,id){
 function favorites() {
  rememberRoute({page:'favorites'});
  view='favorites'; nav();
- const words=allWords().filter(word=>word.starred);
+ const words=uniqueVocabulary(allWords().filter(word=>word.starred));
  $('#main').innerHTML=`<button class="text back" id="pageBack">‹ 返回</button><div class="sectionhead"><h1>收藏词 <small class="list-total">${words.length}</small></h1><div class="material-actions"><button class="primary" id="studyFavorites" ${words.some(word=>!word.suspended)?'':'disabled'}>背词</button><button class="secondary" id="writeFavorites" ${words.some(word=>!word.suspended&&word.meaning)?'':'disabled'}>默写</button></div></div>
  ${words.length?`<div class="favorite-finder"><input class="search" id="favoriteSearch" type="search" aria-label="搜索收藏词" placeholder="搜索收藏词、释义或来源"></div><p id="noFavoriteMatch" class="muted" hidden>没有匹配的收藏词。</p><div class="favorite-list">${words.map(word=>`<article class="note-section"><div><strong><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></strong><p>${esc(word.deckTitle)}${word.suspended?' · 已暂停':''}</p><details open><summary>查看释义</summary><p>${esc(word.meaning)}</p></details></div><button class="text" data-unstar="${esc(word.id)}" data-origin="${esc(word.deckId)}">取消收藏</button></article>`).join('')}</div>`:'<p class="muted">背词时点 ☆，收藏的单词会集中显示在这里。</p>'}`;
  if($('#favoriteSearch'))$('#favoriteSearch').oninput=e=>{
@@ -960,7 +962,7 @@ function saveImport(completeOnly){
   if(deck?.deleted){deck.deleted=false;deck.deletionAt=now;}
   if(importTarget&&deck)deck.updatedAt=now;
   for(const word of words){
-   const existing=deck.words.find(item=>item.word.toLowerCase()===word.word.toLowerCase()
+   const existing=deck.words.find(item=>vocabularyKey(item)===vocabularyKey(word)&&(item.kind==='sentence')===(word.kind==='sentence')
     &&(item.source||'')===(word.source||'')&&(item.sourceIndex||0)===(word.sourceIndex||0)) || (word.kind==='sentence'&&draftDocuments.some(n=>n.chapter==='真题')&&deck.words.find(item=>item.kind==='sentence'&&item.sourceIndex===word.sourceIndex&&item.meaning===word.meaning));
    if(existing){
     if(!existing.meaning)existing.meaning=word.meaning;
@@ -1205,7 +1207,10 @@ function quickSession(format,fresh=false){
  return current;
 }
 function switchStudyFormat(format){
- if(format==='normal'){session=studyRun.normal;}
+ if(format==='normal'||format==='meaning'){
+  session=studyRun.normal;session.reverse=format==='meaning';session.hint=false;stopPronunciation();
+  try{localStorage.setItem('yedu-reverse:'+ (session.deckId||'all'),session.reverse?'on':'off');}catch{}
+ }
  else{
   if(!studyRun.formats.has(format))studyRun.formats.set(format,quickSession(format));
   session=studyRun.formats.get(format);lastQuick=format;
@@ -1215,7 +1220,7 @@ function switchStudyFormat(format){
 }
 function openStudySettings(word){
  const dialog=$('#studySettingsDialog');
- $('#studyAutoVoice').checked=autoVoice;$('#studyRandom').checked=randomOrder;$('#studyFormat').value=session.quick||'normal';
+ $('#studyAutoVoice').checked=autoVoice;$('#studyRandom').checked=randomOrder;$('#studyFormat').value=session.quick||(studyRun.normal.reverse?'meaning':'normal');
  $('#editCurrent').disabled=!word;
  $('#studyRandom').onchange=e=>{
   randomOrder=e.target.checked;
@@ -1240,7 +1245,7 @@ function renderQuick(current,queued,newCard){
   $('#restartQuick').onclick=()=>{session=quickSession(current.quick,true);studyRun.formats.set(current.quick,session);renderReview(true);};return;
  }
  const saved=activeDecks().find(d=>d.id===queued.deckId)?.words.find(w=>w.id===queued.id);
- const word={...queued,...saved};
+ const word={...queued,...saved,otherMeanings:additionalMeanings(saved?.meaning||queued.meaning,saved?.otherMeanings,queued.otherMeanings)};
  const cardKey=quickWordKey(word);
  if((current.activeCard&&current.activeCard!==cardKey)||(current.reference!=null&&current.reference!==word.meaning)){
   current.revealed=false;current.picked=null;current.answers=null;
@@ -1282,8 +1287,10 @@ function renderQuick(current,queued,newCard){
  };
 }
 function startStudy(deckId, mode = 'new', startId) {
- const manual=mode==='manual'||mode==='favorites';
- const words=studyWords(allWords(),mode,deckId,startId);
+ const pool=allWords();
+ const studyMode=mode==='meaning'?(studyWords(pool,'new',deckId).length?'new':'manual'):mode;
+ const manual=studyMode==='manual'||studyMode==='favorites';
+ const words=studyWords(pool,studyMode,deckId,startId);
  if(!words.length){toast(mode==='new'||mode==='book'?'没有待学新词，可以在复习入口练习已学词。':mode==='due'?'没有到期的复习词。':mode==='from'?'这个词已暂停或不存在，请重新选择。':'暂无可复习的词');return;}
  rememberRoute({page:'review',id:deckId,mode,...(startId?{startId}:{})});
  const queue=startQueue(words,manual).map((word,index)=>({...word,bookOrder:index,reviewsAtStart:!!word.reviews}));
@@ -1291,6 +1298,8 @@ function startStudy(deckId, mode = 'new', startId) {
  const reviewTotal=queue.filter(word=>word.reviewsAtStart).length;
  session={quick:'',choicePool:words,queue,checkpoint:[],initial:queue.length,done:0,newDone:0,reviewDone:0,reviewTotal,
    start:Date.now(),revealed:false,grade:null,hint:false,manual,deckId,origin:view};
+ session.reverse=mode==='meaning';
+ try{const key='yedu-reverse:'+(deckId||'all');if(session.reverse)localStorage.setItem(key,'on');else session.reverse=localStorage.getItem(key)==='on';}catch{}
  studyRun={normal:session,order:[...queue],formats:new Map(),key:'yedu-quick-progress:'+JSON.stringify([deckId,mode,startId||''])+':'};
  if(mode==='quick'){session=quickSession(lastQuick);studyRun.formats.set(lastQuick,session);}
  view='review'; nav(); renderReview(true);
@@ -1305,6 +1314,7 @@ function exitReview() {
 
 function showHint() {
  if(animating||session.revealed||session.hint)return;
+ if(session.reverse){reveal('again');return;}
  session.hint=true;
  renderReview();
  if(!reduced()) $('.hintbox')?.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});
@@ -1368,7 +1378,7 @@ async function enrichStudyWord(word){
   if($('#quickMeanings'))$('#quickMeanings').innerHTML=meaningsHtml(item);
   if($('#studyRetry'))$('#studyRetry').hidden=true;
   if($('#studyExample')){
-   $('#studyMeanings').innerHTML=meaningsHtml(item);
+   $('#studyMeanings').innerHTML=meaningsHtml({...item,otherMeanings:additionalMeanings(item.meaning,item.otherMeanings,word.otherMeanings)});
    const box=$('#studyExample'),details=$('#studyDetails');
    const open=new Map([...details.querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
    if(item.example!==word.example||item.translation!==word.translation){
@@ -1376,7 +1386,7 @@ async function enrichStudyWord(word){
    }
    details.innerHTML=detailsHtml(item);
    details.querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(open.has(key))d.open=open.get(key);});
-  }else if($('#hintText')&&hasOriginalExample(item))$('#hintText').innerHTML=highlighted(item.example,item.word);
+  }else if(!session?.reverse&&$('#hintText')&&hasOriginalExample(item))$('#hintText').innerHTML=highlighted(item.example,item.word);
  }catch(error){
   studyFailures.set(identity,{until:Date.now()+60000,message:error.message});
   if(session?.queue[0]?.id===word.id&&session.queue[0].deckId===word.deckId)showStudyRetry(word);
@@ -1400,8 +1410,8 @@ function renderReview(newCard=false) {
  if(current.quick){renderQuick(current,queued,newCard);return;}
  if(!queued||hasCheckpoint(current)){stopPronunciation();complete();return;}
  const saved=activeDecks().find(deck=>deck.id===queued.deckId)?.words.find(word=>word.id===queued.id&&!word.deleted);
- const word={...queued,...saved};
- const shown=current.revealed;
+ const word={...queued,...saved,otherMeanings:additionalMeanings(saved?.meaning||queued.meaning,saved?.otherMeanings,queued.otherMeanings)};
+ const shown=current.revealed,recallingEnglish=current.reverse&&!shown;
  $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review recall-page ${shown?'is-revealed':''}">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button>
  <span class="reviewtitle">${esc(word.deckTitle)} · ${current.done}/${current.initial}</span>
@@ -1413,23 +1423,24 @@ function renderReview(newCard=false) {
  <div>本轮新词<strong>${current.newDone} / ${current.initial-current.reviewTotal}</strong></div>
  <div>学习时间<strong id="studyTime">${Math.floor((Date.now()-current.start)/60000)}<small> min</small></strong></div></div>`}
  <div class="wordstage"><div class="wordcenter">
- <h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
+ ${recallingEnglish?'<h1 class="word recall-meaning">'+esc(word.meaning)+'</h1>':`<h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
  <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button>
- </div>
+ </div>`}
  ${shown?'':'<button class="easy" id="easy">标记为太简单</button>'}</div>
  ${shown?`<div class="answer" tabindex="0" aria-label="释义与助记">
  <div class="definitiontabs"><strong>释义</strong></div><div id="studyMeanings">${meaningsHtml(word)}</div>
  <div id="studyExample">${studyExampleHtml(word)}</div><div id="studyDetails">${detailsHtml(word)}</div>
  <button class="text" id="studyRetry" hidden>重试补充资料</button><div class="sourcecaption">${esc(word.deckTitle)}</div></div>`
+ :recallingEnglish?`<button class="recallprompt" id="showAll">回想英文<span>查看英文</span></button>`
  :current.hint?`<div class="hintbox"><span id="hintText">${hasOriginalExample(word)?highlighted(word.example,word.word):'暂无例句提示'}</span><button class="text" id="showAll">查看释义</button></div>`
  :'<button class="recallprompt" id="hint">回想释义<span>查看例句提示</span></button>'}</div>
  <div class="studycontrols">${shown?`<div class="feedback study-feedback"><button class="text" id="easy">标记为太简单</button>
  <button class="text" id="correct">${current.grade==='good'?'改为不认识':'改为认识'}</button></div><button class="nextword" id="nextWord">下一个</button>`
  :`<div class="recognition"><button class="unknown" id="unknown">${current.hint?'没想起来':'不认识'}</button><button class="known" id="known">${current.hint?'想起来了':'我认识'}</button></div>`}</div>
- <div class="reviewhint">${shown?'Enter 下一个':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
+ <div class="reviewhint">${shown?'Enter 下一个':current.reverse?'空格 查看英文　·　1 不认识　·　2 我认识':'空格 提示　·　1 不认识　·　2 我认识'}</div></section>`;
  $('#exitStudy').onclick=exitReview;
- $('#speakWord').onclick=()=>speak(word.word,true);
- if(newCard===true&&autoVoice&&!document.hidden)speak(word.word,true,true);
+ if($('#speakWord'))$('#speakWord').onclick=()=>speak(word.word,true);
+ if(newCard===true&&!recallingEnglish&&autoVoice&&!document.hidden)speak(word.word,true,true);
  $('#easy').onclick=()=>{current.grade='easy';nextWord();};
  $('#favorite').onclick=()=>{
   const next=structuredClone(data);
@@ -1461,6 +1472,7 @@ function reveal(grade) {
  session.grade=grade;
  session.revealed=true;
  renderReview();
+ if(session.reverse&&autoVoice&&!document.hidden)speak(session.queue[0].word,true,true);
  if(!reduced()) $('.answer')?.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});
 }
 
@@ -1505,10 +1517,10 @@ function complete() {
  $('#main').innerHTML=`<section class="review recall-page review-summary">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${current.done} / ${current.initial}</span></div>
  <h1>${checkpoint.length?'词汇回顾':'本轮学习完成'}</h1>
- ${checkpoint.length?`<p class="muted">点击灰色区域查看释义</p><div class="checkpoint-list">${checkpoint.map((word,index)=>`<div class="recall-row"><strong>${esc(word.word)}</strong><button class="meaning-mask" data-recall="${index}" aria-label="显示 ${esc(word.word)} 的释义" aria-expanded="false"><span aria-hidden="true">${esc([word.meaning,word.otherMeanings].filter(Boolean).join('；'))}</span><small>点击显示释义</small></button></div>`).join('')}</div>`:'<p class="muted">本轮没有需要回顾的词。</p>'}
+ ${checkpoint.length?`<p class="muted">点击灰色区域查看${current.reverse?'英文':'释义'}</p><div class="checkpoint-list">${checkpoint.map((word,index)=>`<div class="recall-row"><strong>${esc(current.reverse?word.meaning:word.word)}</strong><button class="meaning-mask" data-recall="${index}" aria-label="显示答案" aria-expanded="false"><span aria-hidden="true">${esc(current.reverse?word.word:[word.meaning,word.otherMeanings].filter(Boolean).join('；'))}</span><small>点击显示${current.reverse?'英文':'释义'}</small></button></div>`).join('')}</div>`:'<p class="muted">本轮没有需要回顾的词。</p>'}
  <div class="studycontrols"><button class="nextword" id="finish">${more?'继续学习':'完成'}</button></div></section>`;
  $('#exitStudy').onclick=exitReview;
- document.querySelectorAll('[data-recall]').forEach(button=>button.onclick=()=>{const shown=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!shown));button.setAttribute('aria-label',shown?'显示释义':'隐藏释义');button.querySelector('span').setAttribute('aria-hidden',String(shown));});
+ document.querySelectorAll('[data-recall]').forEach(button=>button.onclick=()=>{const shown=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!shown));button.setAttribute('aria-label',shown?'显示答案':'隐藏答案');button.querySelector('span').setAttribute('aria-hidden',String(shown));});
  $('#finish').onclick=()=>{if(more){current.checkpoint=[];renderReview(true);}else exitReview();};
 }
 

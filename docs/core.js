@@ -1,4 +1,4 @@
-import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261208-paper-prompt';
+import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261209-recall';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);

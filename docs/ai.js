@@ -1,6 +1,6 @@
-import {cleanPracticeGrade} from './practice.js?v=20261208-grading';
-import {vocabularyPrompt,readVocabularyResponse} from './vocabulary-import.js?v=20261208-paper-prompt';
-import {examTranslationRules,knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261208-paper-prompt';
+import {cleanPracticeGrade} from './practice.js?v=20261209-recall';
+import {vocabularyPrompt,readVocabularyResponse} from './vocabulary-import.js?v=20261209-recall';
+import {examTranslationRules,knowledgePrompt,normalizeKnowledge} from './knowledge.js?v=20261209-recall';
 const ENDPOINT='https://api.deepseek.com/chat/completions';
 export async function reviewCatalog({decks,key,model},request=fetch){
  if(!key||!model)throw Error('请先在设置保存 DeepSeek Key 和模型。');

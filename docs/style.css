@@ -442,3 +442,5 @@ body:has(.note-flow)>header {display:none}
 .flow-entry .exam-original .note-ink {color:#42564d}
 .flow-entry .doc-block p.exam-reordered {margin-top:7px}
 .exam-reordered>span {font-weight:600;color:#21563e}
+
+.recall-page .wordcenter .recall-meaning { font: 600 clamp(1.15rem, 4.4vw, 1.6rem)/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }

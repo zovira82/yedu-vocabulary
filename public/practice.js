@@ -1,9 +1,9 @@
-import {spellTokens,hasOriginalExample,translationUnits} from './study-data.js?v=20261208-workspace';
+import {spellTokens,hasOriginalExample,uniqueVocabulary,translationUnits} from './study-data.js?v=20261209-recall';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope, compact = true) {
  const active=words.filter(word=>!word.deleted&&!word.suspended&&word.meaning);
- if(scope==='words')return compact?translationUnits(active):active.filter(word=>word.kind!=='sentence');
+ if(scope==='words')return uniqueVocabulary(compact?translationUnits(active):active.filter(word=>word.kind!=='sentence'),true);
  const sentences=active.filter(word=>word.kind==='sentence');
  const seen=new Set(sentences.map(word=>spellTokens(word.word).join(' ')));
  for(const word of active){

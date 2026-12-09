@@ -1,3 +1,4 @@
+import {vocabularyKey} from './study-data.js?v=20261209-recall';
 const STORAGE_KEY = 'yedu-github-sync-v1';
 const FILE_NAME = 'yedu-learning.json';
 const API = 'https://api.github.com';
@@ -39,6 +40,32 @@ export function mergeWord(remote, local) {
   return merged;
 }
 
+// Decks retain their source examples and IDs. A recognized expression shares its schedule.
+export function shareVocabularyProgress(decks){
+  const groups=new Map();
+  for(const deck of decks){
+    if(deck.deleted||deck.notebook)continue;
+    for(const word of deck.words){
+      if(word.deleted||word.kind==='sentence')continue;
+      const key=vocabularyKey(word);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(word);
+    }
+  }
+  for(const copies of groups.values()){
+    if(copies.length<2)continue;
+    const latest=(field,legacy)=>copies.reduce((a,b)=>(a[field]||0)===(b[field]||0)?(Number(a[legacy]||0)>=Number(b[legacy]||0)?a:b):newest(a,b,field));
+    const progress=latest('progressAt','reviews'),suspension=latest('suspensionAt','suspended'),favorite=latest('favoriteAt','starred');
+    for(const copy of copies){
+      for(const key of ['progressAt','reviews','due','interval','lastGrade','encounters','sessionSuccess','hadFailure','pending']){
+        if(progress[key]!==undefined)copy[key]=progress[key];
+        else delete copy[key];
+      }
+      Object.assign(copy,{suspended:!!suspension.suspended,suspensionAt:suspension.suspensionAt,starred:!!favorite.starred,favoriteAt:favorite.favoriteAt});
+    }
+  }
+}
+
 export function mergeLearning(remote, local) {
   if (!remote || !Array.isArray(remote.decks) || !Array.isArray(remote.history) ||
       remote.decks.some(deck => !deck || typeof deck.id !== 'string' || !Array.isArray(deck.words) ||
@@ -63,6 +90,7 @@ export function mergeLearning(remote, local) {
     const key = event.id || JSON.stringify([event.date,event.wordId,event.grade,event.hinted,event.completed]);
     history.set(key,event);
   }
+  shareVocabularyProgress(decks);
   return {decks, history:[...history.values()]};
 }
 
