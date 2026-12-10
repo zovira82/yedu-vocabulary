@@ -443,4 +443,7 @@ body:has(.note-flow)>header {display:none}
 .flow-entry .doc-block p.exam-reordered {margin-top:7px}
 .exam-reordered>span {font-weight:600;color:#21563e}
 
-.recall-page .wordcenter .recall-meaning { font: 600 clamp(1.15rem, 4.4vw, 1.6rem)/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+.review .wordcenter .recall-meaning { font: 600 clamp(1.15rem, 4.4vw, 1.6rem)/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+
+.related-vocab { margin-top: .3rem; font-size: .83rem; line-height: 1.45; color: #526471; overflow-wrap: anywhere; }
+.related-vocab b { font-weight: 600; color: #5b5483; margin-right: .25em; }

@@ -557,3 +557,16 @@ assert.ok(vocabularyPrompt('examTranslation').includes('整段从句'));
 
 assert.equal(studyWords([{word:'set up',meaning:'建立'},{word:'Set  Up',meaning:'设立'}],'quick').length,1);
 assert.equal(translationUnits([{word:'which has generated remarkable economic benefits for farmers',source:'同一句'},...clauseUnits.slice(1)]).length,3);
+
+const groupedGloss=[
+ {id:'p',word:'environmental pollution',meaning:'环境污染'},
+ {id:'c',word:'environmental contamination',meaning:'环境污染'},
+ {id:'sc',word:'success',meaning:'n. 成功'},
+ {id:'sf',word:'successful',meaning:'adj. 成功的'},
+ {id:'other',word:'contaminated water',meaning:'受污染的水'}
+];
+const groupedCards=studyWords(groupedGloss,'quick');
+assert.deepEqual(groupedCards.map(w=>w.id),['p','sc','other']);
+assert.deepEqual(groupedCards[0].relatedExpressions,['environmental contamination']);
+assert.deepEqual(groupedCards[1].relatedForms,['successful · adj. 成功的']);
+assert.equal(practiceWords(groupedGloss,'words',false).length,3);

@@ -1,4 +1,4 @@
-import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261209-recall';
+import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261210-quick';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -72,7 +72,7 @@ analyses 每条包含 title（句法考点）、topic（reading）、origin（de
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。原句不要改写或截断。无原句时可给一个简短例句及译文，exampleSource 填 generated，材料原句填 material。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
-forms 给常用的其他词性、词形和中文义；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。只省略缺失的可选字段。每一项必须有非空 word 和中文 meaning；整句中文译文也写入 meaning。输出前逐项核对，完成所有数组和对象的闭合。alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
+forms 给与当前词义有关的常用同根词，每项写成“英文 · 词性 中文义”；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。只省略缺失的可选字段。每一项必须有非空 word 和中文 meaning；整句中文译文也写入 meaning。输出前逐项核对，完成所有数组和对象的闭合。alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 
 下面是我的材料（中文原文、已有译文或词句总结）：
 `;
@@ -199,19 +199,45 @@ export function uniqueVocabulary(words, byMeaning=false) {
   return [...entries.values()];
 }
 
+export function groupVocabulary(words, byMeaning=false){
+  const groups=new Map(), families=new Map(), result=[];
+  for(const row of uniqueVocabulary(words,byMeaning)){
+    const match=String(row.meaning||'').normalize('NFKC').trim().match(/^(?:(adj|adv|vt|vi|v|n|prep|conj)\.\s*|(形容词|副词|动词|名词)[:\s]+)?([\p{Script=Han}]{2,24})[。.]?$/iu);
+    if(!match||row.kind==='sentence'||row.deleted){result.push(row);continue;}
+    const part=match[1]?.toLowerCase()||({形容词:'adj',副词:'adv',动词:'v',名词:'n'})[match[2]]||'';
+    const key=match[3]+(row.suspended?'|paused':'');
+    const root=vocabularyKey(row).replace(/fully$/,'ful').replace(/(?:ful|ness|ly)$/,'');
+    const familyKey=root+'|'+match[3].replace(/[的地]$/,'')+(row.suspended?'|paused':'');
+    const family=part&&root.length>=4&&families.get(familyKey);
+    const group=groups.get(key)||(family&&family.part!==part?family:null);
+    if(!group){
+      const first={index:result.length,part};groups.set(key,first);
+      if(part&&root.length>=4)families.set(familyKey,first);
+      result.push(row);continue;
+    }
+    groups.set(key,group);
+    const main=result[group.index];
+    const different=part&&group.part&&part!==group.part;
+    const field=different?'relatedForms':'relatedExpressions';
+    const label=row.word+(part?' · '+part+'. '+match[3]:'')+(row.otherMeanings?'（'+row.otherMeanings+'）':'');
+    result[group.index]={...main,[field]:[...new Set([...(main[field]||[]),label])]};
+  }
+  return result;
+}
+
 export function studyWords(words, mode = 'new', deckId, startId, now = Date.now()) {
   let pool=words.filter(word=>word.kind!=='sentence'&&!word.suspended&&!word.deleted&&(!deckId||word.deckId===deckId));
-  if(mode==='quick')return uniqueVocabulary(pool);
+  if(mode==='quick')return groupVocabulary(pool);
   if(mode==='from'){
     const index=pool.findIndex(word=>word.id===startId);
-    return index<0?[]:uniqueVocabulary(pool.slice(index));
+    return index<0?[]:groupVocabulary(pool.slice(index));
   }
   if(mode!=='favorites'){
     const translations=pool.filter(word=>word.topic==='translation'),kept=new Set(translationUnits(translations));
     pool=pool.filter(word=>word.topic!=='translation'||kept.has(word));
   }
-  if(mode==='favorites')return uniqueVocabulary(pool.filter(word=>word.starred));
-  pool=uniqueVocabulary(pool);
+  if(mode==='favorites')return groupVocabulary(pool.filter(word=>word.starred));
+  pool=groupVocabulary(pool);
   if(mode==='new'||mode==='book')return pool.filter(word=>!word.reviews);
   if(mode==='due')return pool.filter(word=>word.reviews&&(!word.due||word.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0));
   if(mode==='manual')return pool.filter(word=>word.reviews);

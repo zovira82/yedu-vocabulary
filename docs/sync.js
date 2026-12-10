@@ -1,4 +1,4 @@
-import {vocabularyKey} from './study-data.js?v=20261209-recall';
+import {vocabularyKey} from './study-data.js?v=20261210-quick';
 const STORAGE_KEY = 'yedu-github-sync-v1';
 const FILE_NAME = 'yedu-learning.json';
 const API = 'https://api.github.com';
