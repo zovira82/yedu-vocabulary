@@ -1,4 +1,4 @@
-import {vocabularyKey} from './study-data.js?v=20261210-quick';
+import {vocabularyKey} from './study-data.js?v=20261210-pos-flip';
 const STORAGE_KEY = 'yedu-github-sync-v1';
 const FILE_NAME = 'yedu-learning.json';
 const API = 'https://api.github.com';
@@ -25,7 +25,7 @@ function newest(a, b, field = 'updatedAt') {
   return (a[field] || 0) > (b[field] || 0) ? a : b;
 }
 
-const CONTENT_FIELDS = ['word','meaning','otherMeanings','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai','exampleStatus','exampleSource','exampleBeforeCorrection','studyEnrichedFor'];
+const CONTENT_FIELDS = ['word','meaning','partOfSpeech','otherMeanings','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai','exampleStatus','exampleSource','exampleBeforeCorrection','studyEnrichedFor'];
 
 export function mergeWord(remote, local) {
   const content = newest(remote, local, 'contentAt');
@@ -34,7 +34,7 @@ export function mergeWord(remote, local) {
   const suspension = newest(remote, local, 'suspensionAt');
   const deletion = newest(remote, local, 'deletionAt');
   const merged = {...progress, starred:!!favorite.starred, favoriteAt:favorite.favoriteAt,
-    suspended:!!suspension.suspended, suspensionAt:suspension.suspensionAt, contentAt:content.contentAt,
+    suspended:!!suspension.suspended,suspensionReason:suspension.suspended?suspension.suspensionReason:'', suspensionAt:suspension.suspensionAt, contentAt:content.contentAt,
     deleted:!!deletion.deleted,deletionAt:deletion.deletionAt};
   for (const key of CONTENT_FIELDS) merged[key] = content[key];
   return merged;
@@ -61,7 +61,7 @@ export function shareVocabularyProgress(decks){
         if(progress[key]!==undefined)copy[key]=progress[key];
         else delete copy[key];
       }
-      Object.assign(copy,{suspended:!!suspension.suspended,suspensionAt:suspension.suspensionAt,starred:!!favorite.starred,favoriteAt:favorite.favoriteAt});
+      Object.assign(copy,{suspended:!!suspension.suspended,suspensionReason:suspension.suspended?suspension.suspensionReason:'',suspensionAt:suspension.suspensionAt,starred:!!favorite.starred,favoriteAt:favorite.favoriteAt});
     }
   }
 }

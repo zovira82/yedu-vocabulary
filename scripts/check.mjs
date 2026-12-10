@@ -570,3 +570,15 @@ assert.deepEqual(groupedCards.map(w=>w.id),['p','sc','other']);
 assert.deepEqual(groupedCards[0].relatedExpressions,['environmental contamination']);
 assert.deepEqual(groupedCards[1].relatedForms,['successful · adj. 成功的']);
 assert.equal(practiceWords(groupedGloss,'words',false).length,3);
+
+const buildGloss=definitionGroups({meaning:'建设，建造',otherMeanings:'v. 逐步扩大\\nn. 体格，身材'});
+assert.deepEqual(buildGloss.slice(-2),[{part:'v.',senses:['逐步扩大']},{part:'n.',senses:['体格，身材']}]);
+
+const {primaryPart}=await import('../public/core.js');
+assert.equal(primaryPart({word:'build',meaning:'建设，建造',otherMeanings:'n. 身材'}),'v.');
+assert.equal(primaryPart({word:'build',meaning:'身材',otherMeanings:'v. 建造；n. 体格，身材'}),'n.');
+assert.equal(primaryPart({word:'play a role',meaning:'起作用',partOfSpeech:'动词短语'}),'动词短语');
+const deferredBook={id:'book',words:[{id:'term',word:'build',meaning:'建造',suspended:true,suspensionAt:11,suspensionReason:'hard'}]};
+const paused=mergeLearning({decks:[deferredBook],history:[]},{decks:[{id:'book',words:[{...deferredBook.words[0],suspended:false,suspensionAt:10}]}],history:[]});
+assert.equal(paused.decks[0].words[0].suspensionReason,'hard');
+assert.deepEqual(studyWords(paused.decks[0].words,'quick'),[]);

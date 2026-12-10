@@ -447,3 +447,16 @@ body:has(.note-flow)>header {display:none}
 
 .related-vocab { margin-top: .3rem; font-size: .83rem; line-height: 1.45; color: #526471; overflow-wrap: anywhere; }
 .related-vocab b { font-weight: 600; color: #5b5483; margin-right: .25em; }
+
+.quick-controls,.recognition.with-easy {display:flex;align-items:center;gap:10px}
+.review .easy-action {flex:0 0 auto;width:auto;min-height:44px;height:auto;padding:8px 12px;border:1px solid #d3dfda;border-radius:12px;background:#f5f9f7;color:#445f55;font:500 14px/1.25 system-ui,sans-serif}
+.recognition.with-easy .known,.recognition.with-easy .unknown {flex:1;min-width:0;max-width:132px}
+.quick-controls .nextword {flex:1;min-width:0}
+
+.prompt-part { display:inline-block; margin-right:.55em; color:#526879; font:600 .76em/1.4 system-ui,sans-serif; }
+
+.quick-controls,.feedback.study-feedback {justify-content:space-between}
+.deferred-list {max-height:62dvh;overflow:auto}
+.deferred-list>div {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 0;border-bottom:1px solid #dce3e1}
+.deferred-list .secondary {flex:none}
+@media(max-width:480px){.recognition.with-easy{gap:6px}.recognition.with-easy button{padding-inline:6px}.recognition.with-easy .known,.recognition.with-easy .unknown{font-size:16px}}

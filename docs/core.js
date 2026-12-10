@@ -1,16 +1,35 @@
-import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261210-quick';
+import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261210-pos-flip';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);
  if(typeof value!=='string')return [];
- return value.split(/(?:[；;]\s*|\n+|\s+(?=(?:n|v|vi|vt|adj|adv|prep|conj|pron)\.))/i).map(s=>s.trim()).filter(Boolean);
+ return value.replace(/\\r\\n|\\n|\\r/g,'\n').split(/(?:[；;]\s*|\n+|\s+(?=(?:n|v|vi|vt|adj|adv|prep|conj|pron)\.))/i).map(s=>s.trim()).filter(Boolean);
 }
 const chineseParts={名词:'n.',动词:'v.',及物动词:'vt.',不及物动词:'vi.',形容词:'adj.',副词:'adv.',介词:'prep.',连词:'conj.',代词:'pron.',数词:'num.',冠词:'art.',限定词:'det.',感叹词:'interj.'};
 const partPrefix=/^\s*[（(【\[]?\s*(?:(n|vt|vi|v|adj|adv|prep|conj|pron|det|num|art|aux|interj)(?:[.．:：、]|(?=[\s）)】\]]|$))|(不及物动词|及物动词|形容词|限定词|感叹词|名词|动词|副词|介词|连词|代词|数词|冠词)(?=[\s:：）)】\]]|$))\s*[）)】\]]?\s*[:：]?\s*/i;
+export function primaryPart(word){
+ if(word.kind==='sentence')return '';
+ const prefix=String(word.meaning||'').match(partPrefix);
+ if(prefix)return prefix[1]?prefix[1].toLowerCase()+'.':chineseParts[prefix[2]];
+ const raw=String(word.partOfSpeech||'').toLowerCase().trim().replace(/[.．]$/,'');
+ if(chineseParts[raw])return chineseParts[raw];
+ if(/^(n|v|vt|vi|adj|adv|prep|conj|pron|num|det|aux|art|interj)$/.test(raw))return raw+'.';
+ if(/^(名词|动词|形容词|副词|介词)短语$/.test(raw))return raw;
+ const glosses=new Set(String(word.meaning||'').split(/[，、；;,\n]/).map(s=>s.trim()).filter(Boolean));
+ const matches=new Set();
+ for(const line of meaningLines(word.otherMeanings)){
+  const m=line.match(partPrefix);
+  if(m&&line.slice(m[0].length).split(/[，、,]/).some(s=>glosses.has(s.trim())))matches.add(m[1]?m[1].toLowerCase()+'.':chineseParts[m[2]]);
+ }
+ if(matches.size===1)return [...matches][0];
+ if(word.word?.toLowerCase()==='build'&&(glosses.has('建造')||glosses.has('修建')))return 'v.';
+ return '';
+}
+
 export function definitionGroups(word){
  if(word.kind==='sentence')return [{part:'',senses:[word.meaning]}];
  const groups=new Map();
- let part='';
+ let part=primaryPart(word);
  for(const field of [word.meaning,word.otherMeanings]){
   for(const raw of meaningLines(field)){
    const line=raw.replace(/^a[.．](?=\s|[\u3400-\u9fff])/i,'adj.').replace(/\*\*|^\s*(?:[-•]|\d+[、.)]|[①②③④⑤⑥⑦⑧⑨])\s*/g,'').trim();
@@ -57,7 +76,7 @@ export function normalizeWords(rows){
   const field=(k,alias='')=>String(r[k]??r[alias]??'').trim().slice(0,3000);
   const details=Object.fromEntries(Object.entries(WORD_DETAILS).map(([key,label])=>[key,field(key,key==='notes'?'助记':label)]));
   const alternatives=Array.isArray(r.alternatives)?r.alternatives.filter(v=>typeof v==='string'&&/^[a-zA-Z][a-zA-Z0-9 ’'“”"\-–—().,;:!?%\n]{0,599}$/.test(v.trim())).slice(0,10):[];
-  words.push({word,kind,source,sourceIndex,meaning:meaning.slice(0,3000),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,otherMeanings:extra,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:['material-translation','material','generated'].includes(r.exampleSource)?r.exampleSource:''});
+  words.push({word,kind,source,sourceIndex,partOfSpeech:String(r.partOfSpeech||r.pos||r.词性||'').trim().slice(0,24),meaning:meaning.slice(0,3000),phonetic:field('phonetic','音标'),example:field('example','例句'),translation:field('translation','例句翻译'),...details,otherMeanings:extra,alternatives,ai:!!r.ai,exampleStatus:r.exampleStatus==='unverified'?'unverified':'',exampleSource:['material-translation','material','generated'].includes(r.exampleSource)?r.exampleSource:''});
   seen.set(key,words.at(-1));
  }
  if(!words.length)throw Error('没有识别到单词。请使用「单词 | 释义 | 例句」格式，或使用 DeepSeek 整理。');
