@@ -593,3 +593,10 @@ const swapped=studyWords([sharedGloss('write','书写，创作',{suspended:true}
 assert.equal(swapped[0].word,'compose');
 assert.equal(studyWords([sharedGloss('diagnose','诊断（动词）'),sharedGloss('diagnosis','诊断（名词）')],'quick')[0].relatedForms.length,1);
 assert.equal(studyWords([sharedGloss('kilometer','公里/米'),sharedGloss('meter','公里/米')],'quick').length,2);
+
+const memoryHint='love of one’s country（对祖国的热爱）';
+const memoryCard=normalizeWords([{word:'patriotism',meaning:'爱国主义',simpleSynonyms:memoryHint}])[0];
+assert.equal(memoryCard.simpleSynonyms,memoryHint);
+assert.deepEqual(memoryCard.alternatives,[]);
+assert.ok(vocabularyPrompt('study').includes('love of one’s country'));
+assert.ok(doubaoPrompt({topic:'translation',practiceList:true}).includes('love of one’s country'));

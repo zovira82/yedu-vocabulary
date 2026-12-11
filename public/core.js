@@ -1,4 +1,4 @@
-import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261211-gloss';
+import {WORD_DETAILS,importJsonText,readImportJson} from './study-data.js?v=20261211-memory';
 
 export function meaningLines(value){
  if(Array.isArray(value))return value.flatMap(meaningLines);

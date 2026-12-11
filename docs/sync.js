@@ -1,4 +1,4 @@
-import {vocabularyKey} from './study-data.js?v=20261211-gloss';
+import {vocabularyKey} from './study-data.js?v=20261211-memory';
 const STORAGE_KEY = 'yedu-github-sync-v1';
 const FILE_NAME = 'yedu-learning.json';
 const API = 'https://api.github.com';
@@ -25,7 +25,7 @@ function newest(a, b, field = 'updatedAt') {
   return (a[field] || 0) > (b[field] || 0) ? a : b;
 }
 
-const CONTENT_FIELDS = ['word','meaning','partOfSpeech','otherMeanings','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','synonyms','antonyms','distinctions','notes','alternatives','ai','exampleStatus','exampleSource','exampleBeforeCorrection','studyEnrichedFor'];
+const CONTENT_FIELDS = ['word','meaning','partOfSpeech','otherMeanings','kind','source','sourceIndex','phonetic','example','translation','roots','mnemonic','forms','collocations','simpleSynonyms','synonyms','antonyms','distinctions','notes','alternatives','ai','exampleStatus','exampleSource','exampleBeforeCorrection','studyEnrichedFor'];
 
 export function mergeWord(remote, local) {
   const content = newest(remote, local, 'contentAt');

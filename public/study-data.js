@@ -1,4 +1,4 @@
-import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261211-gloss';
+import {knowledgePrompt,examTranslationRules,examPracticeRules} from './knowledge.js?v=20261211-memory';
 export const TOPICS = {
   listening: '听力',
   reading: '阅读',
@@ -21,6 +21,7 @@ export const WORD_DETAILS = {
   mnemonic: '谐音与联想',
   forms: '词性与词形',
   collocations: '常用搭配',
+  simpleSynonyms: '常用近义表达',
   synonyms: '近义词',
   antonyms: '反义词',
   distinctions: '易混词辨析',
@@ -41,7 +42,7 @@ export function topicOf(deck) {
 export function doubaoPrompt(exam, mode = 'words') {
   if(mode==='notes'&&exam.topic==='translation'&&exam.year&&exam.month&&exam.paper)return '本次真题按用户选择归档到「'+examTitle(exam)+'」。\n'+knowledgePrompt('translation','note',exam.origin||'provided');
   if(mode==='notes'||mode==='analysis')return knowledgePrompt(exam.topic,mode==='analysis'?'analysis':'note',exam.origin||'provided');
-  if(exam.practiceList)return '整理我提供的中英对照翻译词汇与短语，用于看中文默写英文。partOfSpeech 标注当前中文义项对应的词性或短语类型。不关联或编造考试年份，按原清单逐项保留英文表达的完整边界和顺序。一个短语就是一张卡，不拆成单词，不缩短、不拼接，不另加近义词条。相邻中文与英文准确配对。同一行列出多个中英文表达时逐项配对。若中文是“公里/平方公里/米”等并列标题，给每个英文填自己的准确中文；真正同义的表达才可共用同一个释义。只有明确给出的整句才单列为 sentence。单词或短语的 meaning 写对应中文，其他词性义项放 otherMeanings，原例放 example。直接返回 JSON {"words":[{"word":"take into account","meaning":"把……考虑在内","kind":"phrase"}]}，示例不属于材料。';
+  if(exam.practiceList)return '整理我提供的中英对照翻译词汇与短语，用于看中文默写英文。partOfSpeech 标注当前中文义项对应的词性或短语类型。不关联或编造考试年份，按原清单逐项保留英文表达的完整边界和顺序。一个短语就是一张卡，不拆成单词，不缩短、不拼接，不另加近义词条。相邻中文与英文准确配对。遇到生僻、正式或较难记的表达，在 simpleSynonyms 给 1–2 个学习者更熟悉、与本义对应且词性合适的英文词或短语，并用一句短中文说明语气、搭配或适用场景。没有自然的简单同义词时，可用基础词组成的短语来解释，如 patriotism → love of one’s country；若短语只能解释意思，注明句中需要调整的结构。普通词或无合适表达时留空。仅作记忆提示，不另建卡，不自动加入 alternatives。同一行列出多个中英文表达时逐项配对。若中文是“公里/平方公里/米”等并列标题，给每个英文填自己的准确中文；真正同义的表达才可共用同一个释义。只有明确给出的整句才单列为 sentence。单词或短语的 meaning 写对应中文，其他词性义项放 otherMeanings，原例放 example。直接返回 JSON {"words":[{"word":"take into account","meaning":"把……考虑在内","kind":"phrase"}]}，示例不属于材料。';
   const translation = exam.topic === 'translation';
   const context = exam.topic==='other'
     ? '请整理我从文章、课程或其他地方收集的词汇，供我导入自己的词本。严格依据我给的材料，不关联或编造考试年份和真题来源。保留我标注的所有词和短语及完整边界，一条自选表达对应一张可默写的卡，不拆词或缩短。'
@@ -72,7 +73,7 @@ analyses 每条包含 title（句法考点）、topic（reading）、origin（de
 ${JSON.stringify(template, null, 2)}
 example 必须逐字保留这个词在所给材料中出现的完整英文原句，translation 为该原句的中文翻译。原句不要改写或截断。无原句时可给一个简短例句及译文，exampleSource 填 generated，材料原句填 material。翻译材料只有中文时，建议译文可以用于整句默写，但不能冒充已有英文原句。整句条目的 example、translation 留空，notes 可写一句结构提示。
 助记按内容选择可靠的词根词缀（roots）或谐音、场景联想（mnemonic），联想必须注明「助记」，不能编造词源。短语可从搭配结构讲记忆方法。
-forms 给与当前词义有关的常用同根词，每项写成“英文 · 词性 中文义”；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。只省略缺失的可选字段。每个单词或词块在 partOfSpeech 标明该中文义项的词性（n.、v.、adj. 等）或短语类型（如动词短语），整句省略。同一行列出多个中英文表达时逐项配对。若中文是“公里/平方公里/米”等并列标题，给每个英文填自己的准确中文；真正同义的表达才可共用同一个释义。每一项必须有非空 word 和中文 meaning；整句中文译文也写入 meaning。输出前逐项核对，完成所有数组和对象的闭合。alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
+遇到生僻、正式或较难记的表达，在 simpleSynonyms 给 1–2 个学习者更熟悉、与本义对应且词性合适的英文词或短语，并用一句短中文说明语气、搭配或适用场景。没有自然的简单同义词时，可用基础词组成的短语来解释，如 patriotism → love of one’s country；若短语只能解释意思，注明句中需要调整的结构。普通词或无合适表达时留空。仅作记忆提示，不另建卡，不自动加入 alternatives。forms 给与当前词义有关的常用同根词，每项写成“英文 · 词性 中文义”；collocations 给 1–3 个实用搭配；synonyms、antonyms、distinctions 给值得区分的词及简短差别。有价值才写，不为凑全字段编造。说明字段用简短字符串，分点用 JSON 的 \\n。只省略缺失的可选字段。每个单词或词块在 partOfSpeech 标明该中文义项的词性（n.、v.、adj. 等）或短语类型（如动词短语），整句省略。同一行列出多个中英文表达时逐项配对。若中文是“公里/平方公里/米”等并列标题，给每个英文填自己的准确中文；真正同义的表达才可共用同一个释义。每一项必须有非空 word 和中文 meaning；整句中文译文也写入 meaning。输出前逐项核对，完成所有数组和对象的闭合。alternatives 用数组，sourceIndex 用整数。不遗漏我明确标出的词句；翻译词块去掉嵌套重复，整句另行练习。优先保证覆盖完整，再补充助记，不能因为助记太长而只输出前几项。
 
 下面是我的材料（中文原文、已有译文或词句总结）：
 `;
