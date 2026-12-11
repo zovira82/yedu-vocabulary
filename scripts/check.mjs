@@ -582,3 +582,14 @@ const deferredBook={id:'book',words:[{id:'term',word:'build',meaning:'建造',su
 const paused=mergeLearning({decks:[deferredBook],history:[]},{decks:[{id:'book',words:[{...deferredBook.words[0],suspended:false,suspensionAt:10}]}],history:[]});
 assert.equal(paused.decks[0].words[0].suspensionReason,'hard');
 assert.deepEqual(studyWords(paused.decks[0].words,'quick'),[]);
+
+const sharedGloss=(word,meaning,extra={})=>({word,meaning,id:word,...extra});
+const glossRows=[sharedGloss('write','书写，创作'),sharedGloss('compose','创作；书写'),sharedGloss('record','书写，记录')];
+for(const cards of [studyWords(glossRows,'quick'),practiceWords(glossRows,'words',false)]){
+ assert.equal(cards.length,2);
+ assert.deepEqual(cards[0].relatedExpressions,['compose']);
+}
+const swapped=studyWords([sharedGloss('write','书写，创作',{suspended:true}),...glossRows.slice(1)],'new');
+assert.equal(swapped[0].word,'compose');
+assert.equal(studyWords([sharedGloss('diagnose','诊断（动词）'),sharedGloss('diagnosis','诊断（名词）')],'quick')[0].relatedForms.length,1);
+assert.equal(studyWords([sharedGloss('kilometer','公里/米'),sharedGloss('meter','公里/米')],'quick').length,2);

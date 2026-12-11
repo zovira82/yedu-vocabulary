@@ -1,4 +1,4 @@
-import {spellTokens,hasOriginalExample,groupVocabulary,translationUnits} from './study-data.js?v=20261210-pos-flip';
+import {spellTokens,hasOriginalExample,groupVocabulary,translationUnits} from './study-data.js?v=20261211-gloss';
 
 // Old imports sometimes stored sentence pairs only in the example fields.
 export function practiceWords(words, scope, compact = true) {

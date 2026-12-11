@@ -1,4 +1,4 @@
-import {vocabularyKey} from './study-data.js?v=20261210-pos-flip';
+import {vocabularyKey} from './study-data.js?v=20261211-gloss';
 const STORAGE_KEY = 'yedu-github-sync-v1';
 const FILE_NAME = 'yedu-learning.json';
 const API = 'https://api.github.com';
