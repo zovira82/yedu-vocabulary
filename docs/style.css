@@ -460,3 +460,8 @@ body:has(.note-flow)>header {display:none}
 .deferred-list>div {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 0;border-bottom:1px solid #dce3e1}
 .deferred-list .secondary {flex:none}
 @media(max-width:480px){.recognition.with-easy{gap:6px}.recognition.with-easy button{padding-inline:6px}.recognition.with-easy .known,.recognition.with-easy .unknown{font-size:16px}}
+
+.review .meaning-toggle{display:block;width:100%;padding:5px 0;min-height:44px;margin:0;background:transparent;border:0;box-shadow:none;color:inherit;font:inherit;letter-spacing:inherit}
+.meaning-preview{border-top:1px solid #d8e3de;padding:12px 4px}
+.meaning-preview[hidden],.recallprompt[hidden]{display:none}
+.meaning-preview .preview-english{display:block;font:650 1.5rem/1.25 system-ui,sans-serif;color:#27483d;margin-bottom:8px}

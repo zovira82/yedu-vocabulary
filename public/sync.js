@@ -74,6 +74,7 @@ export function mergeLearning(remote, local) {
   }
   const decks = mergeById(remote.decks, local.decks, (a,b) => ({
     ...newest(a,b),
+    meaningRound:newest(a,b,'meaningRoundAt').meaningRound,meaningRoundAt:newest(a,b,'meaningRoundAt').meaningRoundAt,
     deleted:!!newest(a,b,'deletionAt').deleted,deletionAt:newest(a,b,'deletionAt').deletionAt,
     words:mergeById(a.words,b.words,mergeWord),
     note:newest(a,b,'noteAt').note || '',
