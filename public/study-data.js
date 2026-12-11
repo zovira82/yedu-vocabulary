@@ -189,7 +189,7 @@ export function vocabularyKey(word) {
 export function uniqueVocabulary(words, byMeaning=false) {
   const entries=new Map();
   for(const word of words){
-    const key=vocabularyKey(word)+(byMeaning?'|'+word.meaning.trim():'');
+    const key=vocabularyKey(word)+(byMeaning?'|'+String(word.meaning||'').trim():'');
     const first=entries.get(key);
     if(!first){entries.set(key,word);continue;}
     const senses=value=>String(value||'').split(/[；;\n]/).map(v=>v.trim()).filter(Boolean);
@@ -250,7 +250,7 @@ export function studyWords(words, mode = 'new', deckId, startId, now = Date.now(
     const translations=pool.filter(word=>word.topic==='translation'),kept=new Set(translationUnits(translations));
     pool=pool.filter(word=>word.topic!=='translation'||kept.has(word));
   }
-  if(mode==='favorites')return groupVocabulary(pool.filter(word=>word.starred));
+  if(mode==='favorites')return uniqueVocabulary(pool.filter(word=>word.starred),true);
   pool=groupVocabulary(pool);
   if(mode==='new'||mode==='book')return pool.filter(word=>!word.reviews);
   if(mode==='due')return pool.filter(word=>word.reviews&&(!word.due||word.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0));

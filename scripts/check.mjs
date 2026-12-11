@@ -605,3 +605,6 @@ const savedRound={queue:[['a',1,false,false]],checkpoint:[],newDone:0,reviewDone
 const withBookmark=(stamp,round)=>({decks:[{id:'r',words:[],meaningRoundAt:stamp,meaningRound:round}],history:[]});
 assert.deepEqual(mergeLearning(withBookmark(2,savedRound),withBookmark(1,null)).decks[0].meaningRound,savedRound);
 assert.equal(mergeLearning(withBookmark(2,savedRound),withBookmark(3,null)).decks[0].meaningRound,null);
+
+assert.equal(studyWords(glossRows.map(w=>({...w,starred:true})),'favorites').length,3);
+assert.deepEqual(mergeLearning({...device,meaningRound:savedRound,meaningRoundAt:2},cloud).meaningRound,savedRound);

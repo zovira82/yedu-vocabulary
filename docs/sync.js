@@ -37,6 +37,9 @@ export function mergeWord(remote, local) {
     suspended:!!suspension.suspended,suspensionReason:suspension.suspended?suspension.suspensionReason:'', suspensionAt:suspension.suspensionAt, contentAt:content.contentAt,
     deleted:!!deletion.deleted,deletionAt:deletion.deletionAt};
   for (const key of CONTENT_FIELDS) merged[key] = content[key];
+  const previous=content===remote?local:remote;
+  if(content.simpleSynonyms===undefined&&previous.word===content.word&&previous.meaning===content.meaning)
+    merged.simpleSynonyms=previous.simpleSynonyms;
   return merged;
 }
 
@@ -92,7 +95,8 @@ export function mergeLearning(remote, local) {
     history.set(key,event);
   }
   shareVocabularyProgress(decks);
-  return {decks, history:[...history.values()]};
+  const favorites=newest(remote,local,'meaningRoundAt');
+  return {decks,history:[...history.values()],...(favorites.meaningRoundAt?{meaningRound:favorites.meaningRound,meaningRoundAt:favorites.meaningRoundAt}:{})};
 }
 
 export function saveLearningData(storage,key,next) {
