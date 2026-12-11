@@ -466,6 +466,7 @@ body:has(.note-flow)>header {display:none}
 .meaning-preview[hidden],.recallprompt[hidden]{display:none}
 .meaning-preview .preview-english{display:block;font:650 1.5rem/1.25 system-ui,sans-serif;color:#27483d;margin-bottom:8px}
 
-.review .wordcenter.arrow-center{position:relative;padding-inline:46px}
-.study-arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:#387f75;font:400 30px/1 system-ui,sans-serif}
-.study-arrow.prev{left:0}.study-arrow.next{right:0}.study-arrow:disabled{opacity:.25}
+.study-arrow-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;flex:0 0 44px}
+.study-arrow-row .progressline{margin:0 8px}
+.study-arrow{width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:#387f75;font:400 30px/1 system-ui,sans-serif}
+.study-arrow.next{grid-column:3}.study-arrow:disabled{opacity:.25}

@@ -1335,8 +1335,8 @@ function bindStudyFavorite(word){
   }
  };
 }
-function studyArrows(round){
- return `<button type="button" class="study-arrow prev" aria-label="上一个" ${round.trail?.length>round.back?'':'disabled'}>‹</button><button type="button" class="study-arrow next" aria-label="下一个" ${round.back||round.queue.length>1?'':'disabled'}>›</button>`;
+function studyArrows(round,progress=''){
+ return `<div class="study-arrow-row"><button type="button" class="study-arrow prev" aria-label="上一个" ${round.trail?.length>round.back?'':'disabled'}>‹</button>${progress}<button type="button" class="study-arrow next" aria-label="下一个" ${round.back||round.queue.length>1?'':'disabled'}>›</button></div>`;
 }
 
 function recordVisit(round,word){
@@ -1370,7 +1370,7 @@ function renderPastStudyCard(round){
  round.trail=round.trail.filter(k=>words.has(k));round.back=Math.min(round.back,round.trail.length);
  if(!round.back)return false;
  const word=words.get(round.trail[round.trail.length-round.back]);
- $('#main').innerHTML=`<section class="review recall-page"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>回看</span>${studyFavoriteButton(word)}</div><div class="wordstage"><div class="wordcenter arrow-center">${studyArrows(round)}<h1 class="word">${esc(word.word)}</h1></div><div class="answer">${studyAnswerHtml(word)}</div></div><div class="studycontrols"><button class="nextword" id="returnToStudy">回到当前词</button></div></section>`;
+ $('#main').innerHTML=`<section class="review recall-page"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>回看</span>${studyFavoriteButton(word)}</div>${studyArrows(round)}<div class="wordstage"><div class="wordcenter"><h1 class="word">${esc(word.word)}</h1></div><div class="answer">${studyAnswerHtml(word)}</div></div><div class="studycontrols"><button class="nextword" id="returnToStudy">回到当前词</button></div></section>`;
  $('#exitStudy').onclick=exitReview;
  if($('#speakExample'))$('#speakExample').onclick=()=>speak(word.example,false);
  $('#returnToStudy').onclick=()=>{round.back=0;if(round.quick)saveQuickProgress(round);else saveMeaningRound(round);renderReview(true);};
@@ -1406,7 +1406,7 @@ function renderQuick(current,queued,newCard){
  const showMeaningPrompt=reverse&&!current.revealed;
  current.reference=reference;saveQuickProgress(current);
  $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review"><div class="reviewtop"><button class="text" id="exitStudy">退出</button><span>${reverse?'释义速刷':quiz?'选义速刷':'卡片速刷'} · ${current.done+1} / ${current.initial}</span><div class="reviewtools">${studyFavoriteButton(word)}<button class="text" id="openStudySettings">设置</button></div></div>
- <div class="quick-content quick-round"><div class="wordcenter ${reverse?'arrow-center':''}">${reverse?studyArrows(current):''}<h1 lang="${showMeaningPrompt?'zh-CN':'en'}" class="word ${showMeaningPrompt?'recall-meaning':''}">${showMeaningPrompt?meaningToggleHtml(word):esc(word.word)}</h1>${!reverse||current.revealed?`<div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div>`:''}</div>
+ ${reverse?studyArrows(current):''}<div class="quick-content quick-round"><div class="wordcenter"><h1 lang="${showMeaningPrompt?'zh-CN':'en'}" class="word ${showMeaningPrompt?'recall-meaning':''}">${showMeaningPrompt?meaningToggleHtml(word):esc(word.word)}</h1>${!reverse||current.revealed?`<div class="phonetic">${esc(word.phonetic||'')} <button class="speak" id="speakWord" aria-label="朗读单词">${speakerIcon}</button></div>`:''}</div>
  ${current.revealed?`<section class="quick-definitions ${wrong?'quick-correction':''}" aria-label="完整释义">${wrong?`<div class="quick-error" role="status"><strong>选错了</strong><span>你选了　${esc(current.answers[current.picked])}</span></div>`:''}<div class="quick-definition-heading"><strong>完整释义</strong></div><div id="quickMeanings">${studyAnswerHtml(word)}</div></section>`:''}
  ${showMeaningPrompt&&quiz?'<section id="meaningPreview" class="meaning-preview" aria-label="详细释义" hidden></section>':''}
  ${quiz&&!wrong?`<div class="quick-question">选择对应的${reverse?'英文':'释义'}</div><div class="quiz-options">${current.answers.map((m,i)=>`<button class="quiz-choice" data-answer="${i}"><span aria-hidden="true">${String.fromCharCode(65+i)}</span><b>${esc(m)}</b></button>`).join('')}</div>`:''}</div><div class="studycontrols quick-controls">${hardAction}${!quiz||wrong?`<button class="nextword" id="quickAdvance">${current.revealed?'下一个':reverse?'查看英文' :'查看释义'}</button>`:''}${easyAction}</div></section>`;
@@ -1667,17 +1667,18 @@ function renderReview(newCard=false) {
   const seen=book.filter(w=>w.reviews||w.encounters||w.pending).length;
   progressLabel='已学过 '+seen+'/'+book.length;progressFraction=seen/Math.max(1,book.length);
  }
+ const progressLine=`<div class="progressline"><span style="width:${progressFraction*100}%"></span></div>`;
  $('#main').innerHTML=`<section data-subject="${esc(word.topic||activeTopic)}" class="review recall-page ${shown?'is-revealed':''}">
  <div class="reviewtop"><button class="text" id="exitStudy">退出</button>
  <span class="reviewtitle">${esc(word.deckTitle)} · ${progressLabel}</span>
  <div class="reviewtools">${studyFavoriteButton(word)}
  <button class="text" id="openStudySettings">设置</button></div></div>
- <div class="progressline"><span style="width:${progressFraction*100}%"></span></div>
+ ${current.reverse?studyArrows(current,progressLine):progressLine}
  ${shown?'':`<div class="sessionstats">
  <div>本轮复习<strong>${current.reviewDone} / ${current.reviewTotal}</strong></div>
  <div>本轮新词<strong>${current.newDone} / ${current.initial-current.reviewTotal}</strong></div>
  <div>学习时间<strong id="studyTime">${Math.floor((Date.now()-current.start)/60000)}<small> min</small></strong></div></div>`}
- <div class="wordstage"><div class="wordcenter ${current.reverse?'arrow-center':''}">${current.reverse?studyArrows(current):''}
+ <div class="wordstage"><div class="wordcenter">
  ${recallingEnglish?'<h1 class="word recall-meaning">'+meaningToggleHtml(word)+'</h1>':`<h1 class="word"><button class="lookup-word" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(word.deckId)}">${esc(word.word)}</button></h1><div class="phonetic ${word.phonetic?'':'phonetic-empty'}">${esc(word.phonetic)}
  <button class="speak" id="speakWord" aria-label="朗读单词" title="词典发音">${speakerIcon}</button>
  </div>`}
