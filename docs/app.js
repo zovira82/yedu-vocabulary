@@ -352,14 +352,19 @@ function openReader(topic='all',focusId='',analysis=false){
     const unified=readingGroup(n)==='从句翻译';
     const compactTitle=n.title.replace(/翻译(?:方法与规则|语序规则|规则|方法|技巧)$/,'').replace(/区分方法$/,'辨析');
     const blocks=readingSections(n.note);
+    let templateVariant='a';
     const content=blocks.map((b,i)=>{
      const title=b.title.trim(),example=/^(?:材料)?(?:原例|例句|示例|原句)$/.test(title);
      const redundant=title===n.title||unified&&/^(核心总规则|核心翻译方法|分情况翻译规则|语序判定标准|原句解析)$/.test(title)||/^(?:核心规则|核心要点|正文|核心内容|笔记内容)$/.test(title);
      const lines=b.lines.map(line=>(line.trim().startsWith('|')||line.includes('=='))?line:emphasizeNoteLine(line,meta.get(n.id).tags,unified));
      const section=readerSection({...b,title:example||redundant?'':title,lines},'note-'+position+'-'+i,false);
+     if(n.noteStyle==='essay-template'){
+      const variant=title.match(/^([AB])版/);if(variant)templateVariant=variant[1].toLowerCase();
+      return section.replace('<section ','<section data-template-variant="'+templateVariant+'" ');
+     }
      return section;
     }).join('');
-    return `<article class="flow-entry" data-entry="${esc(n.id)}"><div class="flow-heading ${n.pinned?'exam-pin':''}"><h2>${esc(unified?compactTitle||n.title:n.title)}</h2></div>${content}${noteChecks(n)}
+    return `<article class="flow-entry" data-entry="${esc(n.id)}" data-note-style="${esc(n.noteStyle||'')}"><div class="flow-heading ${n.pinned?'exam-pin':''}"><h2>${esc(unified?compactTitle||n.title:n.title)}</h2></div>${content}${noteChecks(n)}
      ${n.source?`<details class="doc-citation"><summary>资料出处</summary><p>${esc(n.source)}</p></details>`:''}
      ${originalNotes(n)}</article>`;
    }).join('');
@@ -373,6 +378,15 @@ function openReader(topic='all',focusId='',analysis=false){
    paper.scrollTop+=target.getBoundingClientRect().top-paper.getBoundingClientRect().top;
    paper.onscroll=()=>{const top=paper.getBoundingClientRect().top+36;const current=articles.filter(a=>a.getBoundingClientRect().top<=top).at(-1)||articles[0];if(current.dataset.entry!==selected)mark(current.dataset.entry);};
    tree.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>{if(mobile.matches)toggle(false);mark(b.dataset.read);render();});
+   if(note.noteStyle==='essay-template'){
+    const directory=document.createElement('div');directory.className='doc-outline';
+    sections.forEach((block,index)=>{
+     if(block.level!==2||!block.title)return;
+     const button=document.createElement('button');button.className='doc-anchor';button.textContent=block.title;
+     button.onclick=()=>{if(mobile.matches)toggle(false);$('#doc-section-note-'+chapter.indexOf(note)+'-'+index)?.scrollIntoView({block:'start'});};
+     directory.append(button);
+    });tree.append(directory);
+   }
    const manage=document.createElement('button');manage.type='button';manage.className='text';manage.textContent='管理当前笔记';manage.onclick=()=>noteView(selected,true);tree.append(manage);
    return;
   }
@@ -751,13 +765,11 @@ function deckView(id, tab = 'words') {
    .filter(word=>!word.deleted&&word.kind!=='sentence'));
   const matches=entries.filter(word=>[word.word,word.meaning,word.otherMeanings,word.source,word.forms,...(word.relatedForms||[]),...(word.relatedExpressions||[])].filter(Boolean).join(' ').toLowerCase().includes(query));
   $('#wordCount').textContent=query?`${matches.length} / ${entries.length} 项`:`${entries.length} 项`;
-  let source='';
   $('#wordRows').innerHTML=matches.map(word=>{
-   const group=word.source&&word.source!==source?`<li class="vocab-source">${word.sourceIndex?`<b>第 ${esc(word.sourceIndex)} 句</b> `:''}${esc(word.source)}</li>`:'';
-   source=word.source;
    const status=wordStudyStatus(word);
-   return `${group}<li class="vocab-entry"><button class="vocab-term" lang="en" title="${status}" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(id)}">${esc(word.word)}${word.starred?'<sup class="vocab-star" aria-label="已收藏">★</sup>':''}</button>
-    <div class="vocab-gloss">${lookupHtml([word.meaning,word.otherMeanings].filter(Boolean).join('；'))}${relatedHtml(word,true,false)}</div>
+   const mainMeaning=definitionGroups({...word,otherMeanings:''})[0]?.senses[0]||word.meaning;
+   return `<li class="vocab-entry"><button class="vocab-term" lang="en" title="${status}" data-lookup="${esc(word.word)}" data-word-id="${esc(word.id)}" data-deck-id="${esc(id)}">${esc(word.word)}${word.starred?'<sup class="vocab-star" aria-label="已收藏">★</sup>':''}</button>
+    <div class="vocab-gloss">${esc(mainMeaning)}</div>
     ${word.suspended?`<span class="vocab-skipped">${word.suspensionReason==='hard'?'暂缓':'太简单'}</span>`:`<button class="vocab-start" data-start-word="${esc(word.id)}" aria-label="从 ${esc(word.word)} 开始背" title="从这里背"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>`}</li>`;
   }).join('')||`<li class="vocab-empty">${query?'没有找到匹配的词条':'暂无词条'}</li>`;
  };

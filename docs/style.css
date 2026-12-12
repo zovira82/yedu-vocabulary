@@ -470,3 +470,21 @@ body:has(.note-flow)>header {display:none}
 .study-arrow-row .progressline{margin:0 8px}
 .study-arrow{width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:#387f75;font:400 30px/1 system-ui,sans-serif}
 .study-arrow.next{grid-column:3}.study-arrow:disabled{opacity:.25}
+
+.flow-entry[data-note-style="essay-template"]{--template-ink:#1b4332}
+.flow-entry[data-note-style="essay-template"] .doc-block{border:1px solid #d5dfed;border-radius:8px;padding:12px 14px;margin:12px 0;background:#fff}
+.flow-entry[data-note-style="essay-template"] [data-template-variant="b"]{--template-ink:#92400e}
+.flow-entry[data-note-style="essay-template"] .doc-block>:is(h3,h4,h5){color:var(--template-ink);background:none;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid #dce4ed;font-weight:650}
+.flow-entry[data-note-style="essay-template"] .note-pair{background:none;border:0;padding:0;margin:8px 0}
+.flow-entry[data-note-style="essay-template"] .note-pair [lang="en"]{color:var(--template-ink);font:500 15px/1.85 system-ui,sans-serif}
+.flow-entry[data-note-style="essay-template"] .note-pair [lang="zh-CN"]{color:#475569;font-size:13px;line-height:1.85;padding-top:9px;border-top:1px dashed #d5dfed;margin-top:10px}
+.flow-entry[data-note-style="essay-template"] .ink-gold{background:#fff3b0;color:#92400e;box-shadow:none;border-radius:3px;padding:1px 2px}
+.flow-entry[data-note-style="essay-template"] .note-table{min-width:930px;font-size:12px}
+.flow-entry[data-note-style="essay-template"] .note-table thead th{background:var(--template-ink);color:#fff}
+.flow-entry[data-note-style="essay-template"] .note-table tbody{background:#fff}
+.flow-entry[data-note-style="essay-template"] .note-table tbody tr:nth-child(odd){background:#f5f8fb}
+.flow-entry[data-note-style="essay-template"] .note-table td{border-color:#d5dfed;padding:9px;vertical-align:top}
+.flow-entry[data-note-style="essay-template"] .note-table td:first-child{background:#fffae9;color:#92400e;width:120px}
+
+.flow-entry[data-note-style="essay-template"] .doc-block:has(>h3:only-child){border:0;background:none;padding:0;margin:24px 0 10px}
+.flow-entry[data-note-style="essay-template"] .doc-block>h3:only-child{font-size:17px;padding:0 0 8px;margin:0;border-bottom:2px solid var(--template-ink)}
